@@ -179,6 +179,9 @@ the motion of visuals; `motion=` on a speaker is the character's gesture.
   there is no cue that only reveals. `reveal=off` (the default) needs no cue: the items enter with
   the block. lint warns `reveal-no-cue` (no cue points into the block) and `reveal-unreached`
   (some items never appear).
+- A cue belongs to the visual on screen when it is spoken. With a negative `gap=` the next
+  paragraph starts early, so its visual can take a cue meant for the one before (and that item
+  may never show): keep reveal cues out of paragraphs that overlap.
 - A thumbnail taken from a scene with `reveal=cue` may show only the first items: use
   `::thumbnail{src=…}` for a fixed picture.
 

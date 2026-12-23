@@ -64,6 +64,22 @@ describe('sfxEvents', () => {
     ]);
   });
 
+  it('visuals starting on the same frame make one whoosh', () => {
+    const t: Timeline = {
+      ...timeline,
+      scenes: [
+        {
+          ...timeline.scenes[0]!,
+          visuals: [visual('image', 0), visual('title', 90), visual('table', 90)],
+          cues: [],
+        },
+      ],
+    };
+    expect(sfxEvents(script('sfx: auto\n'), t).map((e) => `${e.name}@${e.frame}`)).toEqual([
+      'whoosh@90',
+    ]);
+  });
+
   it('plays only explicit effects when sfx is off (the default)', () => {
     expect(sfxEvents(script(''), timeline).map((e) => e.name)).toEqual(['ding']);
   });

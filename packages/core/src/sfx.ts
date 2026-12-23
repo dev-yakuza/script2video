@@ -40,5 +40,14 @@ export function sfxEvents(script: Script, timeline: Timeline): SfxEvent[] {
         out.push({ frame, name: 'click' });
     }
   });
-  return out.sort((a, b) => a.frame - b.frame);
+  // visuals that start together (one shown for no time) or a cut make one whoosh, not a louder one
+  const seen = new Set<string>();
+  return out
+    .sort((a, b) => a.frame - b.frame)
+    .filter((e) => {
+      const k = `${e.frame}:${e.name}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
 }

@@ -76,6 +76,15 @@ export function stillPoints(scenes: TimelineScene[], opts: StillPointOptions): S
         0,
         segments.findIndex((s) => frame >= s.from && frame < s.to),
       );
+    /**
+     * A face, stage or held-motion point waits (with animation) until the visual it falls on has
+     * entered, so the still does not show a half-entered card; it stays inside that visual.
+     */
+    const entered = (frame: number): number => {
+      if (animation !== 'full') return frame;
+      const g = segments.find((s) => frame >= s.from && frame < s.to);
+      return g ? Math.max(frame, Math.min(g.from + g.plan.enterEnd + 2, g.to - 1)) : frame;
+    };
     const raw: { frame: number; reason: string; segment: number }[] = [];
     /**
      * A change at `change`, taken at `frame` (once settled) but not past `to` (its visual's end)
@@ -137,7 +146,7 @@ export function stillPoints(scenes: TimelineScene[], opts: StillPointOptions): S
           looks,
           durationFrames: dur,
         })) {
-          const frame = at(change, change + FACE_SETTLE);
+          const frame = at(change, entered(change + FACE_SETTLE));
           if (frame === null || !onStage(c.key, frame)) continue;
           const shown = drawnFace(
             faceAt(c.key, c.face, change, scene.audio, scene.reactions, looks),
@@ -153,7 +162,7 @@ export function stillPoints(scenes: TimelineScene[], opts: StillPointOptions): S
             add(
               at(
                 sw.frame,
-                sw.frame + (sw.move ? STAGE_SLIDE : STAGE_LEAD) + 5,
+                entered(sw.frame + (sw.move ? STAGE_SLIDE : STAGE_LEAD) + 5),
                 dur,
                 STAGE_LEAD / 2,
               ),
@@ -161,7 +170,7 @@ export function stillPoints(scenes: TimelineScene[], opts: StillPointOptions): S
             );
       for (const m of scene.motions) {
         if (!HELD_MOTIONS.has(m.motion)) continue;
-        const frame = at(m.startFrame, m.startFrame + 12 + 5, dur, SHOWS);
+        const frame = at(m.startFrame, entered(m.startFrame + 12 + 5), dur, SHOWS);
         if (frame !== null && onStage(m.cast, frame)) add(frame, `motion:${m.cast}=${m.motion}`);
       }
     }

@@ -237,6 +237,30 @@ describe('stillPoints: entrances (motion plan 4.5)', () => {
     ]);
   });
 
+  it('a face change on a visual still entering waits for it (full only)', () => {
+    const sc = scene({
+      visuals: [
+        { startFrame: 0, visual: V('title', {}, { label: 'a' }) },
+        { startFrame: 100, visual: bullets(6) },
+      ],
+      audio: [line('a', 'happy', 100, 60)],
+    } as Partial<TimelineScene>);
+    const opts = {
+      cast: [art('a', ['neutral', 'happy'])],
+      stage: onStage([{ frame: -1000, keys: ['a'] }]),
+    };
+    // full: the face (108) waits for the bullets (134) and shares their still
+    expect(frames(points(sc, opts)).slice(0, 2)).toEqual([
+      [20, ['start']],
+      [134, ['visual:bullets', 'face:a=happy']],
+    ]);
+    expect(frames(points(sc, { ...opts, animation: 'off' })).slice(0, 3)).toEqual([
+      [20, ['start']],
+      [108, ['face:a=happy']],
+      [120, ['visual:bullets']],
+    ]);
+  });
+
   it('a cue early in a staggered entrance waits for it (full only)', () => {
     const sc = scene({
       visuals: [

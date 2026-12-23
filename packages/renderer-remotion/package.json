@@ -1,6 +1,6 @@
 {
   "name": "@script2video/renderer-remotion",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "private": true,
   "description": "Remotion renderer adapter for script2video: renders silent scene chunks from a core Timeline",
   "license": "MIT",
@@ -13,7 +13,9 @@
   },
   "files": [
     "dist",
-    "src/remotion"
+    "src/remotion",
+    "src/shared.ts",
+    "src/motion-timing.ts"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node ../../scripts/build-stamp.mjs",

@@ -314,6 +314,9 @@ async function muxTo(
     ...video,
     '-c:a',
     'aac',
+    // ffmpeg 9's default coder (nmr) can spin forever on quiet input; twoloop was the default before
+    '-aac_coder',
+    'twoloop',
     '-b:a',
     '192k',
     '-movflags',
