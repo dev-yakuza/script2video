@@ -15,6 +15,7 @@ import type { Timeline } from '@script2video/core';
 import {
   planScene,
   renderStills,
+  settledAt,
   type Animation,
   type RenderOptions,
   type SceneStills,
@@ -62,6 +63,11 @@ export function snapshotFrames(
       const rEnd = g.from + (reveal?.frame ?? c.frame - g.from);
       frame = Math.max(c.frame + Math.max(CUE_SETTLE_FRAMES, rEnd - c.frame + 2), entered);
     } else frame = Math.max(middle, entered);
+    // infographic tails begun by then (a count, a sweep) end first; stage A items have none
+    if (animation === 'full' && frame >= g.from && frame < g.to) {
+      const f = g.from + settledAt(plan, frame - g.from);
+      if (f !== frame) frame = f + 2;
+    }
     const hi = Math.min(g.to, s.durationFrames) - 1;
     // never before frame 0 (a segment may start before it, motion plan 3.0)
     return { sceneId: s.id, frame: Math.max(0, g.from, Math.min(frame, hi)) };

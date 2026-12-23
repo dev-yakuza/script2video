@@ -82,6 +82,7 @@ export {
   planScene,
   planVisual,
   segmentsOf,
+  settledAt,
   type Animation,
   type Crossfade,
   type ScenePlan,

@@ -8,7 +8,8 @@ Write a Markdown script, get a narrated explainer video — in Korean, English o
 
 **Samples** (all assets CC0, made for this project): `videos/sample-ko` (Korean presenter +
 dialogue line), `videos/sample-dialogue-ko` (two characters, reactions, sound effects),
-`videos/sample-en` (English, dark theme, chart and comparison).
+`videos/sample-en` (English, dark theme, chart and comparison),
+`videos/sample-infographic-ko` (counting numbers, steps, line and pie charts).
 
 ## License notes (read before using at work)
 
@@ -261,7 +262,7 @@ dialogue; it follows the same reference and runs `lint` / `check` on the result.
 
 Visuals: `::title`, `::image` (zoom, circle / box / highlight / spotlight / arrow marks, image
 switches, slow Ken Burns drift), `:::bullets`, `:::code` (line highlight), `:::table` (row
-highlight), `:::chart` (bars), `:::compare` (2–3 columns), `:::gallery`, `:::quote`, `:::markdown`, `:::split` (image + text), `:::diagram` (mermaid), `::video`.
+highlight), `:::chart` (bar, column, line, pie), `:::stat` (counting numbers), `:::steps`, `:::compare` (2–3 columns), `:::gallery`, `:::quote`, `:::markdown`, `:::split` (image + text), `:::diagram` (mermaid), `::video`.
 A scene with narration whose first visual is missing or a `::title` without a label (the
 narration would start over a bare background) gets a `no-visual` warning from every command that
 reads the script; the exit code does not change. An image that does not fill the frame (a portrait
@@ -273,12 +274,17 @@ smaller than before, so stills approved on an earlier version differ from a re-r
 Motion (0.14): visuals enter with a short effect, list items one after another, and replace each
 other with a short crossfade. `appear=fade|rise|pop|wipe|none` on a visual picks its entrance (a
 table draws `pop` and `wipe` as `rise`). `reveal=cue` on bullets, table, chart, compare, gallery,
-markdown and split shows each item at the cue that highlights it; a cue reveals and highlights at
+markdown, split, stat and steps shows each item at the cue that highlights it; a cue reveals and highlights at
 once, and there is no reveal-only cue. `animation: off` in the frontmatter or an output turns
 entrances and crossfades off as in 0.13, but `reveal=cue` still reveals, visuals shown for no time
 are not drawn and gallery pictures stay under the subtitles, so stills can differ from 0.13. This
 is not `motion=`, a character's gesture. A thumbnail from a `reveal=cue` scene may show only the
 first items; use `::thumbnail` for a fixed picture.
+Infographics (0.15): `:::stat` shows 1–4 numbers, amounts counting up (`- **1,200원** 한 달 평균
+비용`; small numbers, years and ids just appear),
+`:::steps` numbered steps joined by a line, and `:::chart{type=column|line|pie}` adds vertical
+bars, a line and a pie to the bar chart; `reveal=cue` works on all of them. `type=` used to be
+ignored, so a chart that already said `type=pie` now draws a pie.
 Sound: background music ducked under speech, synthesized sound effects (`sfx: auto`), scene
 fades. Look: `theme: light | dark`, corner logo, `subtitleStyle` (size, position, colors, font).
 

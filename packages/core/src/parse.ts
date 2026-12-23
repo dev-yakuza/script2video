@@ -20,6 +20,7 @@ import {
   SFX,
   APPEAR_KINDS,
   APPEARS,
+  CHART_TYPES,
   REVEAL_KINDS,
   type Acting,
   type Block,
@@ -33,6 +34,8 @@ import {
   type LookValue,
 } from './schema.js';
 import { splitSentences, type SentenceIssue } from './sentences.js';
+import { entryOf, LEAD_MAX, listItemsPhrasing } from './entries.js';
+import { NUMBER_BODY } from './numbers.js';
 
 /** Every directive name the script format reserves (PLAN 4.1). */
 export const KNOWN_DIRECTIVES = [
@@ -49,6 +52,8 @@ export const KNOWN_DIRECTIVES = [
   'compare',
   'split',
   'gallery',
+  'stat',
+  'steps',
   'thumbnail',
   'cue',
   'pause',
@@ -72,6 +77,8 @@ export const IMPLEMENTED_DIRECTIVES = new Set<string>([
   'quote',
   'compare',
   'gallery',
+  'stat',
+  'steps',
   'chart',
   'diagram',
   'markdown',
@@ -338,6 +345,77 @@ function visualAttrsCheck(
     else if (attrs.reveal !== 'cue' && attrs.reveal !== 'off')
       diags.error('visual-reveal', `${name} reveal=${attrs.reveal} must be cue or off`, line);
   }
+  // infographic plan 3.1, 3.3
+  if (attrs.count !== undefined) {
+    if (name !== 'stat') diags.error('visual-count', `${name} takes no count= (only stat)`, line);
+    else if (attrs.count !== 'on' && attrs.count !== 'off')
+      diags.error('visual-count', `stat count=${attrs.count} must be on or off`, line);
+  }
+  if (
+    name === 'chart' &&
+    attrs.type !== undefined &&
+    !(CHART_TYPES as readonly string[]).includes(attrs.type)
+  )
+    diags.error(
+      'chart-type',
+      `chart type=${attrs.type} must be one of ${CHART_TYPES.join(', ')}`,
+      line,
+    );
+}
+
+/** A chart value of a `column`, `line` or `pie` chart: one whole number (infographic plan 3.3). */
+const CHART_VALUE = new RegExp(`^${NUMBER_BODY}$`);
+const chartValue = (cell: string) =>
+  Number(cell.trim().replace(/,/g, '').replaceAll('\u2212', '-'));
+
+/** `:::chart` data rules beyond the bar chart's (infographic plan 3.3). */
+function chartRowsCheck(
+  type: string,
+  rows: string[][],
+  unit: string | undefined,
+  line: number | undefined,
+  diags: Diagnostics,
+): boolean {
+  const body = rows.slice(1);
+  const bad = body.filter((r) => !CHART_VALUE.test((r[1] ?? '').trim()));
+  if (rows.length < 2 || bad.length > 0) {
+    diags.error(
+      'chart-data',
+      `:::chart{type=${type}} needs a table "| label | value |" with one number per value (like 1,200 or -3.5)`,
+      line,
+    );
+    return false;
+  }
+  const values = body.map((r) => chartValue(r[1]!));
+  if ((type === 'column' || type === 'pie') && values.some((v) => v < 0)) {
+    diags.error('chart-negative', `:::chart{type=${type}} values must not be negative`, line);
+    return false;
+  }
+  if (type === 'pie' && values.some((v) => v === 0)) {
+    diags.error('chart-pie', ':::chart{type=pie} values must all be above 0', line);
+    return false;
+  }
+  if ((type === 'pie' || type === 'line') && body.length < 2) {
+    diags.error('chart-rows', `:::chart{type=${type}} needs at least 2 rows`, line);
+    return false;
+  }
+  const most = { pie: 8, column: 8, line: 12 }[type];
+  if (most !== undefined && body.length > most)
+    diags.warn(
+      'chart-rows',
+      `:::chart{type=${type}} has ${body.length} rows; more than ${most} are hard to tell apart`,
+      line,
+    );
+  if (type === 'pie' && unit === '%') {
+    const sum = values.reduce((a, b) => a + b, 0);
+    if (Math.abs(sum - 100) > 0.5)
+      diags.warn(
+        'chart-pie-total',
+        `:::chart{type=pie unit=%} values add up to ${Number(sum.toFixed(6))}, not 100`,
+        line,
+      );
+  }
+  return true;
 }
 
 function paragraphFrom(
@@ -808,6 +886,13 @@ function visualFrom(
   }
   if (node.name === 'chart') {
     const rows = pipeTable(body);
+    const type = attrs.type ?? 'bar';
+    if (type !== 'bar') {
+      // an unknown type was reported by visualAttrsCheck
+      if (!(CHART_TYPES as readonly string[]).includes(type)) return null;
+      if (!chartRowsCheck(type, rows, attrs.unit, line, diags)) return null;
+      return { kind: 'visual', line: line ?? 0, type: 'chart', attrs, rows };
+    }
     const bad = rows.slice(1).filter((r) => !Number.isFinite(Number(r[1]?.replace(/,/g, ''))));
     if (rows.length < 2 || bad.length > 0) {
       diags.error(
@@ -818,6 +903,46 @@ function visualFrom(
       return null;
     }
     return { kind: 'visual', line: line ?? 0, type: 'chart', attrs, rows };
+  }
+  if (node.name === 'stat' || node.name === 'steps') {
+    const mode = node.name;
+    const entries: { title: string; text: string }[] = [];
+    for (const child of node.children) {
+      if (child.type !== 'list') continue;
+      for (const phrasing of listItemsPhrasing(child)) {
+        const e = entryOf(phrasing, source, mode);
+        if ('kind' in e) {
+          const fix = 'put the value first — e.g. "- **1,200억** 2024년 매출"';
+          diags.error(
+            'stat-value',
+            e.kind === 'no-value'
+              ? ':::stat items need a value in **…** — e.g. "- **30%** less" (with a link or `code` inside **…**, add a space after the closing **)'
+              : e.why === 'long'
+                ? `"${e.lead}" before the value is longer than ${LEAD_MAX} characters: ${fix}`
+                : e.why === 'digit'
+                  ? `"${e.lead}" before the value has a digit: ${fix}`
+                  : `"${e.lead}" before the value has a stray *: ${fix}`,
+            line,
+          );
+          return null;
+        }
+        if (!e.title) {
+          diags.error(`${mode}-items`, `:::${mode} has an empty list item`, line);
+          return null;
+        }
+        entries.push(e);
+      }
+    }
+    const [lo, hi] = mode === 'stat' ? [1, 4] : [2, 7];
+    if (entries.length < lo || entries.length > hi) {
+      diags.error(
+        `${mode}-items`,
+        `:::${mode} needs ${lo}–${hi} list items (it has ${entries.length})`,
+        line,
+      );
+      return null;
+    }
+    return { kind: 'visual', line: line ?? 0, type: mode, attrs, entries };
   }
   if (node.name === 'quote') {
     const items = node.children

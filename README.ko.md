@@ -7,7 +7,8 @@ Markdown 대본을 쓰면 내레이션이 들어간 설명 영상이 만들어�
 > **상태:** 정식 공개 전(0.x). 1.0 전까지 대본 형식이 바뀔 수 있습니다.
 
 **샘플** (모든 에셋은 이 프로젝트용으로 만든 CC0): `videos/sample-ko`(한국어 진행자 + 대화 한 줄),
-`videos/sample-dialogue-ko`(캐릭터 두 명, 반응, 효과음), `videos/sample-en`(영어, 다크 테마, 차트와 비교).
+`videos/sample-dialogue-ko`(캐릭터 두 명, 반응, 효과음), `videos/sample-en`(영어, 다크 테마, 차트와 비교),
+`videos/sample-infographic-ko`(세어 올라가는 숫자, 단계, 꺾은선·원 그래프).
 
 ## 라이선스 안내 (업무에 쓰기 전에 읽어 주세요)
 
@@ -212,7 +213,7 @@ sha256)이 들어가고, 그림이 없는 face가 있으면 `null`입니다. 단
 같은 레퍼런스를 따르며 결과에 `lint` / `check`를 실행합니다.
 
 비주얼: `::title`, `::image`(확대, circle / box / highlight / spotlight / arrow 표시, 이미지 전환,
-느린 Ken Burns 이동), `:::bullets`, `:::code`(줄 강조), `:::table`(행 강조), `:::chart`(막대),
+느린 Ken Burns 이동), `:::bullets`, `:::code`(줄 강조), `:::table`(행 강조), `:::chart`(막대·세로 막대·꺾은선·원), `:::stat`(세어 올라가는 숫자), `:::steps`(단계),
 `:::compare`(2–3열), `:::gallery`, `:::quote`, `:::markdown`, `:::split`(이미지 + 텍스트),
 `:::diagram`(mermaid), `::video`.
 내레이션이 있는데 첫 비주얼이 없거나 라벨 없는 `::title`인 장면(내레이션이 빈 배경 위에서 시작)에는
@@ -224,12 +225,16 @@ sha256)이 들어가고, 그림이 없는 face가 있으면 `null`입니다. 단
 움직임(0.14): 비주얼은 짧은 효과로 등장하고(목록 항목은 하나씩 차례로), 다음 비주얼로 바뀔 때 짧게
 크로스페이드합니다. 비주얼에 `appear=fade|rise|pop|wipe|none`을 붙여 등장 효과를 고를 수 있습니다
 (table은 `pop`과 `wipe`를 `rise`로 그립니다). bullets, table, chart, compare, gallery, markdown,
-split에 `reveal=cue`를 붙이면 각 항목이 그 항목을 강조하는 cue에서 나타납니다. cue 하나가 공개와
+split, stat, steps에 `reveal=cue`를 붙이면 각 항목이 그 항목을 강조하는 cue에서 나타납니다. cue 하나가 공개와
 강조를 함께 하며, 공개만 하는 cue는 없습니다. frontmatter나 출력에 `animation: off`를 쓰면 0.13처럼
 등장 효과와 크로스페이드가 없어집니다. 다만 `reveal=cue`는 그대로 동작하고, 길이 0인 비주얼은 그리지
 않으며, gallery 그림은 자막 아래에 있으므로 낱장이 0.13과 다를 수 있습니다. 캐릭터의 동작인
 `motion=`과는 다른 설정입니다. `reveal=cue` 장면에서 고른 썸네일에는 앞 항목만 보일 수 있으니,
 정해진 그림이 필요하면 `::thumbnail`을 쓰세요.
+인포그래픽(0.15): `:::stat`은 숫자 1–4개를 보여 주며 금액 같은 값은 0부터 세어 올리고(작은 수·연도·번호는 그냥 나타남)(`- **1,200원** 한 달 평균 비용`),
+`:::steps`는 번호 붙은 단계를 선으로 잇습니다. `:::chart{type=column|line|pie}`로 막대 그래프 외에 세로 막대,
+꺾은선, 원 그래프를 그립니다. 모두 `reveal=cue`를 쓸 수 있습니다. 전에는 `type=`이 무시되었으므로 이미
+`type=pie`라고 쓴 차트는 이제 원 그래프로 그려집니다.
 소리: 말할 때 자동으로 작아지는 배경 음악, 합성 효과음(`sfx: auto`), 장면 페이드.
 모양: `theme: light | dark`, 모서리 로고, `subtitleStyle`(크기, 위치, 색, 폰트).
 

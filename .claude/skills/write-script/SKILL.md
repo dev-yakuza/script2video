@@ -16,8 +16,9 @@ voice and character paths are relative to the script). The syntax is in
 2. **Plan scenes** (`# Title {#id}`): one idea per scene, 20–90 s each. Scene titles become
    YouTube chapters, so keep them short and meaningful; aim for 3+ scenes of 10+ s.
 3. **Pick a visual per scene**: a screenshot from the source (`::image`), code (`:::code`), a
-   list (`:::bullets`), a table (`:::table`), a quote (`:::quote{by=...}`) or a title card
-   (`::title`). Prefer the source's own screenshots: the
+   list (`:::bullets`), a table (`:::table`), a quote (`:::quote{by=...}`), numbers
+   (`:::stat`), a process (`:::steps`), a chart (`:::chart{type=bar|column|line|pie}`) or a
+   title card (`::title`). Prefer the source's own screenshots: the
    narration points at them with `:cue`.
 4. **Write the narration for the ear**, not the eye:
    - Short sentences (ko ≤ 40 chars, ja ≤ 45, en ≤ 20 words). One idea per sentence.

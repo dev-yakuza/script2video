@@ -15,3 +15,4 @@ out/
 imagegen/derive-golden.json
 # scripts: prettier would rewrite directive syntax (like videos/)
 packages/cli/test/fixtures/motion/
+packages/cli/test/fixtures/infographic/

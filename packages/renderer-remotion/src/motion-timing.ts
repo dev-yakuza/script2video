@@ -32,6 +32,10 @@ export const CHART_GROW = 18;
 export const CHART_LABEL = 10;
 /** Chart header fade (not compressed). */
 export const CHART_HEADER = 10;
+/** Infographics (infographic plan 3.5): count-up, a line between steps or points, a pie's sweep. */
+export const COUNT = 24;
+export const LINK = 6;
+export const SWEEP = 24;
 /** 0.13.2's title and quote fades, kept when animation is off. */
 export const OFF_ENTER: Readonly<Record<string, number>> = { title: 12, quote: 10 };
 
@@ -44,6 +48,8 @@ export const REVEAL_KINDS: ReadonlySet<string> = new Set([
   'gallery',
   'markdown',
   'split',
+  'stat',
+  'steps',
 ]);
 const APPEARS: ReadonlySet<string> = new Set(['auto', 'fade', 'rise', 'pop', 'wipe', 'none']);
 
@@ -68,6 +74,8 @@ export const KIND_STYLE: Readonly<Record<string, KindStyle>> = {
   gallery: { effect: 'pop', len: 12 },
   markdown: { effect: 'rise', len: 12, d: 24 },
   split: { effect: 'rise', len: 12, d: 24 },
+  stat: { effect: 'pop', len: 12 },
+  steps: { effect: 'rise', len: 12, d: 24 },
 };
 const SPLIT_MEDIA: KindStyle = { effect: 'fade', len: 10 };
 /** Rise distance for kinds without one in the table. */
@@ -127,7 +135,10 @@ export function highlightsItem(kind: string, attrs: Record<string, string>, i: n
   return attrs.highlight !== undefined && Number(attrs.highlight) === i;
 }
 
-type VisualShape = Pick<Visual, 'type' | 'attrs' | 'items' | 'rows' | 'columns' | 'images' | 'md'>;
+type VisualShape = Pick<
+  Visual,
+  'type' | 'attrs' | 'items' | 'rows' | 'columns' | 'images' | 'md' | 'entries'
+>;
 
 /**
  * Items that enter one by one: bullets, body rows, bars, columns, images, text blocks; else 1
@@ -147,6 +158,9 @@ export function itemCount(v: VisualShape): number {
     case 'markdown':
     case 'split':
       return v.md?.length ?? 0;
+    case 'stat':
+    case 'steps':
+      return v.entries?.length ?? 0;
     default:
       return 1;
   }
@@ -194,6 +208,11 @@ export interface ItemPlan {
    */
   barStart?: number;
   grow?: number;
+  /**
+   * Infographics (infographic plan 3.6): stat's count-up, the line into step or point i (it ends
+   * where the item starts), a pie slice's sweep. Absent on stat: no count, the value as written.
+   */
+  tail?: { start: number; len: number };
 }
 
 export interface VisualPlan {
@@ -306,6 +325,10 @@ export function planVisual(visual: VisualShape, ctx: PlanContext): VisualPlan {
   };
   const base = { animation: ctx.animation, cut, effectiveNone };
 
+  const chartType = kind === 'chart' ? (visual.attrs.type ?? 'bar') : '';
+  if (kind === 'stat' || kind === 'steps' || chartType === 'line' || chartType === 'pie')
+    return planInfographic(visual, ctx, { n, reveal, rf, by, S, base, revealEndsOf });
+  // bar and column: the 0.13.2 / stage A chart
   if (kind === 'chart') return planChart(visual, ctx, { n, reveal, rf, S, base, revealEndsOf });
 
   if (ctx.animation === 'off') {
@@ -477,6 +500,491 @@ function planChart(visual: VisualShape, ctx: PlanContext, a: ChartArgs): VisualP
     enterEnd,
     revealEnds: revealEndsOf(items, growEnd),
   };
+}
+
+// ---------- infographics (infographic plan 3.4–3.6) ----------
+
+/** Unsigned number body; core `NUMBER_BODY` is this with a sign (a parity case checks both). */
+const NUMBER_UNSIGNED = '(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?';
+/** Copy of core `NUMBER_BODY`. */
+export const NUMBER_BODY = `[+\\-\u2212]?${NUMBER_UNSIGNED}`;
+
+export interface Countable {
+  prefix: string;
+  /** The sign as written (`+`, `-`, U+2212) or empty. */
+  sign: string;
+  /** The number without sign, commas or point: 99.9 → 999. */
+  units: number;
+  /** Digits after the point. */
+  decimals: number;
+  commas: boolean;
+  suffix: string;
+}
+
+/**
+ * A stat value that counts up (infographic plan 3.4), or null: one number with a prefix and a
+ * suffix that hold no digits, no Latin letter before it, written as an amount (not a year, an
+ * id or a small number).
+ */
+export function countable(value: string): Countable | null {
+  const m = new RegExp(NUMBER_UNSIGNED).exec(value);
+  if (!m) return null;
+  let at = m.index;
+  let sign = '';
+  const before = value[at - 1];
+  // a sign belongs to the number at the start or after a space (`COVID-19` has none)
+  if (
+    before !== undefined &&
+    '+-\u2212'.includes(before) &&
+    (at === 1 || /\s/.test(value[at - 2]!))
+  ) {
+    sign = before;
+    at -= 1;
+  }
+  const prefix = value.slice(0, at);
+  if (prefix.endsWith('.')) return null; // `.250`: no whole part to count from
+  const suffix = value.slice(m.index + m[0].length);
+  if (/\d/.test(prefix) || /\d/.test(suffix) || /[A-Za-z]/.test(prefix)) return null;
+  const body = m[0];
+  const [int = '', frac = ''] = body.split('.');
+  const commas = int.includes(',');
+  const digits = int.replace(/,/g, '');
+  if (!commas && Number(digits) >= 1000) return null; // 2019년, 1080p
+  if (digits.length > 1 && digits.startsWith('0')) return null; // 007
+  const units = Number(digits + frac);
+  if (!Number.isSafeInteger(units)) return null;
+  if (units < 100) return null; // 0, 3배, 50%, 3.5배: appear without counting
+  if (/제$/.test(prefix.trimEnd())) return null; // 제121조
+  if (/^\s*[호동층위]/.test(suffix)) return null; // 502호, 101 동, 1위
+  if (!prefix && !suffix && !sign && !commas && !frac) return null; // 119, 404
+  return { prefix, sign, units, decimals: frac.length, commas, suffix };
+}
+
+const quadOut = (t: number) => 1 - (1 - t) ** 2;
+
+/**
+ * The value at count progress t (infographic plan 3.4): truncated toward zero, one unit short of
+ * the target until t = 1, which shows the value as written.
+ */
+export function countText(value: string, t: number): string {
+  const c = countable(value);
+  if (!c || t >= 1) return value;
+  let shown = Math.trunc(c.units * quadOut(Math.max(0, t)));
+  if (shown >= c.units) shown = c.units - 1;
+  const scale = 10 ** c.decimals;
+  let int = String(Math.trunc(shown / scale));
+  if (c.commas) int = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const frac = c.decimals > 0 ? '.' + String(shown % scale).padStart(c.decimals, '0') : '';
+  // no `-0`: nor from a sign written in the prefix (`-$1,200`, `약−150명`)
+  const prefix =
+    shown === 0 ? c.prefix.replace(/\s*[+\-\u2212](?=[^\p{L}\d+\-\u2212]*$)/u, '') : c.prefix;
+  return prefix + (shown === 0 ? '' : c.sign) + int + frac + c.suffix;
+}
+
+/** A chart table's values (header row skipped): commas and U+2212 read as written. */
+export function chartValues(rows: string[][] | undefined): number[] {
+  return (rows ?? [])
+    .slice(1)
+    .map((r) => Number((r[1] ?? '').trim().replace(/,/g, '').replaceAll('\u2212', '-')))
+    .map((v) => (Number.isFinite(v) ? v : 0));
+}
+
+/** Pie slices in degrees from 12 o'clock, clockwise; they add up to 360. */
+export function pieArcs(raw: number[]): { from: number; to: number }[] {
+  // like planPie: negatives (a parse error) count as 0
+  const values = raw.map((v) => Math.max(0, v));
+  const total = values.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return values.map(() => ({ from: 0, to: 0 }));
+  let acc = 0;
+  return values.map((v, i) => {
+    const from = (acc / total) * 360;
+    acc += v;
+    return { from, to: i === values.length - 1 ? 360 : (acc / total) * 360 };
+  });
+}
+
+const r2 = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * Line chart points in a w×h box (infographic plan 3.3): y spans [min(0, min), max(0, max)], so
+ * the zero line is always in the box (`zero`). Coordinates rounded to 2 decimals.
+ */
+export function linePoints(
+  values: number[],
+  w: number,
+  h: number,
+): { points: [number, number][]; zero: number } {
+  const lo = Math.min(0, ...values);
+  const hi = Math.max(0, ...values);
+  const y = (v: number) => (hi === lo ? h : r2(h - ((v - lo) / (hi - lo)) * h));
+  const n = values.length;
+  return {
+    points: values.map((v, i) => [n <= 1 ? r2(w / 2) : r2((i * w) / (n - 1)), y(v)]),
+    zero: y(0),
+  };
+}
+
+export function pathLength(points: [number, number][]): number {
+  let len = 0;
+  for (let i = 1; i < points.length; i++)
+    len += Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1]);
+  return len;
+}
+
+/** WCAG relative luminance of `#rgb`, `#rrggbb` or `rgb(a)(r, g, b, …)`. */
+export function luminance(color: string): number {
+  let rgb: number[];
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  const hex8 = /^#([0-9a-f]{6})[0-9a-f]{2}$/i.exec(color.trim());
+  const digits = hex8?.[1] ?? hex?.[1];
+  if (digits) {
+    const h = digits.length === 3 ? [...digits].map((c) => c + c).join('') : digits;
+    rgb = [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16));
+  } else if (/^rgba?\(/i.test(color.trim())) {
+    rgb = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  } else {
+    return NaN; // a color name or hsl(): unknown (a step's number then takes its new color at once)
+  }
+  const [r = 0, g = 0, b = 0] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio between two colors. */
+export function contrastRatio(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x! + 0.05) / (y! + 0.05);
+}
+
+/** A chart's highlight cue: when, and which rows (0-based). */
+export type RowCue = { frame: number; rows: number[] };
+
+/**
+ * The `row=` cues of a chart with n rows that count: pointing at a row, the last of those on one
+ * frame (unlike the bar chart, which dims every bar on a `row=` past the last). Cues come in frame
+ * order.
+ */
+export function rowCues(cues: TimelineCue[], n: number): RowCue[] {
+  const out: RowCue[] = [];
+  for (const c of cues) {
+    const r = lineRange(c.attrs.row);
+    if (!r || r[0] < 1 || r[0] > r[1] || r[0] > n) continue;
+    const rows = Array.from({ length: Math.min(r[1], n) - r[0] + 1 }, (_, k) => r[0] - 1 + k);
+    if (out.at(-1)?.frame === c.frame) out.pop();
+    out.push({ frame: c.frame, rows });
+  }
+  return out;
+}
+
+/**
+ * How visible each line-chart label is at `frame` (0..1). Without a highlight, `pickLabels(base)`;
+ * each row cue then moves toward its own choice (its rows first, in `base` order, then `base`):
+ * over HL_FRAMES, labels leaving fade out in the first half and labels coming fade in in the
+ * second, so two choices never show at once.
+ */
+export function labelFade(
+  xs: number[],
+  ws: number[],
+  base: number[],
+  cues: RowCue[],
+  frame: number,
+): number[] {
+  let op = pickLabels(xs, ws, base).map(Number);
+  const rank = (i: number) => {
+    const k = base.indexOf(i);
+    return k < 0 ? base.length : k;
+  };
+  for (const c of cues) {
+    if (c.frame > frame) break;
+    const rows = [...c.rows].sort((a, b) => rank(a) - rank(b) || a - b);
+    const target = pickLabels(xs, ws, [...rows, ...base]).map(Number);
+    const t = Math.min(1, Math.max(0, (frame - c.frame) / HL_FRAMES));
+    const out = Math.min(1, t * 2);
+    const into = Math.max(0, t * 2 - 1);
+    op = op.map((o, i) => (target[i] ? o + (1 - o) * into : o * (1 - out)));
+  }
+  return op;
+}
+
+/** Whether labels i and j (centers xs, widths ws) would touch. */
+export function labelsOverlap(xs: number[], ws: number[], i: number, j: number): boolean {
+  return Math.abs(xs[i]! - xs[j]!) < (ws[i]! + ws[j]!) / 2 + 8;
+}
+
+/**
+ * Which labels to show along a line chart: `must` in its order of priority (the first always,
+ * each next one unless it would touch one shown: ends, then extremes), then from the left each
+ * one that does not touch a label already shown (centers xs, widths ws).
+ */
+export function pickLabels(xs: number[], ws: number[], must: number[]): boolean[] {
+  const shown = xs.map(() => false);
+  const fits = (i: number) => xs.every((_, j) => !shown[j] || !labelsOverlap(xs, ws, i, j));
+  must.forEach((i, k) => {
+    if (i >= 0 && i < xs.length && !shown[i] && (k === 0 || fits(i))) shown[i] = true;
+  });
+  for (let i = 0; i < xs.length; i++) if (!shown[i] && fits(i)) shown[i] = true;
+  return shown;
+}
+
+/** Steps run across (16:9, up to 5) or down (portrait, or more than 5). */
+export function stepsLayout(n: number, portrait: boolean): 'row' | 'column' {
+  return !portrait && n <= 5 ? 'row' : 'column';
+}
+
+/** Pie slices after the first (which takes the theme accent), in turn (infographic plan 3.3). */
+export const PIE_PALETTE = {
+  light: ['#2563eb', '#a16207', '#4d7c0f', '#0f766e', '#86198f'],
+  dark: ['#60a5fa', '#fbbf24', '#a3e635', '#2dd4bf', '#e879f9'],
+} as const;
+
+export function pieColor(i: number, accent: string, dark: boolean): string {
+  const p = dark ? PIE_PALETTE.dark : PIE_PALETTE.light;
+  return i === 0 ? accent : p[(i - 1) % p.length]!;
+}
+
+interface InfographicArgs extends ChartArgs {
+  by: (number | undefined)[];
+}
+
+const tailEnd = (it: ItemPlan) => (it.tail ? it.tail.start + it.tail.len : -Infinity);
+const endOf = (it: ItemPlan) => Math.max(it.start + it.len, tailEnd(it));
+
+/**
+ * stat, steps, chart line and pie (infographic plan 3.6). Items enter as in stage A; each may
+ * carry a tail (count, line, sweep) that enterEnd and revealEnds wait for.
+ */
+function planInfographic(visual: VisualShape, ctx: PlanContext, a: InfographicArgs): VisualPlan {
+  const { n, reveal, rf, by, S, base, revealEndsOf } = a;
+  const kind = visual.type === 'chart' ? (visual.attrs.type as 'line' | 'pie') : visual.type;
+  const chart = kind === 'line' || kind === 'pie';
+  // stat without a count shows its value as written; the others always carry a tail
+  const counts = (i: number) =>
+    kind === 'stat' &&
+    visual.attrs.count !== 'off' &&
+    countable(visual.entries?.[i]?.title ?? '') !== null;
+  const atOnce = (effect: Effect): VisualPlan => {
+    const items = Array.from({ length: n }, (_, i): ItemPlan => {
+      const start = reveal ? rf[i]! : 0;
+      return { ...NONE_ITEM(start), ...(kind === 'stat' ? {} : { tail: { start, len: 0 } }) };
+    });
+    return {
+      ...base,
+      effect,
+      items,
+      panel: { start: 0, len: 0 },
+      ...(chart ? { header: { start: 0, len: 0 } } : {}),
+      enterEnd: 0,
+      revealEnds: revealEndsOf(items, endOf),
+    };
+  };
+  // off: the new kinds have no 0.13 look; everything at once (infographic plan 3.6)
+  if (ctx.animation === 'off') return atOnce('none');
+  let effect = chosenEffect(visual, ctx.prev === undefined);
+  if (base.cut || S < MIN_SEGMENT) effect = 'none';
+  if (effect === 'none') return atOnce('none');
+
+  const style = KIND_STYLE[kind] ?? { effect: 'fade', len: CHART_LABEL };
+  const L = chart ? CHART_LABEL : style.len;
+  const d = !chart && effect === 'rise' ? (style.d ?? DEFAULT_D) : 0;
+  const itemEffect: Effect = chart ? 'fade' : effect;
+  const first = reveal ? Math.min(1, n) : n;
+  let items: ItemPlan[];
+
+  if (kind === 'stat') {
+    const step = staggerStep(n);
+    const E = Math.max(
+      0,
+      ...Array.from({ length: first }, (_, i) => i * step + (counts(i) ? Math.max(L, COUNT) : L)),
+    );
+    let [stepC, len, count] = [step, L, COUNT];
+    if (E > S / 2) {
+      const k = S / 2 / E;
+      stepC = Math.floor(step * k);
+      len = Math.max(2, Math.round(L * k));
+      count = Math.max(2, Math.round(COUNT * k));
+    }
+    items = Array.from({ length: n }, (_, i): ItemPlan => {
+      if (reveal && i > 0) {
+        const at = rf[i]!;
+        if (at === Infinity) return { start: at, len: 0, effect: itemEffect, d };
+        const half = Math.floor((S - at) / 2);
+        const l = Math.max(0, Math.min(L, half));
+        const tail = counts(i)
+          ? { tail: { start: at, len: Math.max(0, Math.min(COUNT, half)) } }
+          : {};
+        return { start: at, len: l, effect: itemEffect, d, ...tail };
+      }
+      // highlight first (stage A step 5): stat cards are independent, like bullets
+      const start = reveal ? 0 : Math.min(i * stepC, firstHighlight('stat', ctx.cues, i));
+      return {
+        start,
+        len,
+        effect: itemEffect,
+        d,
+        ...(counts(i) ? { tail: { start, len: count } } : {}),
+      };
+    });
+  } else if (kind === 'pie') {
+    items = planPie(visual, { n, reveal, rf, by, S, L, first });
+  } else {
+    // steps and line: item i's line runs over [s_i − link, s_i); no highlight-first rule
+    const E = reveal ? L : (n - 1) * LINK + L;
+    let [link, len] = [LINK, L];
+    if (E > S / 2) {
+      const k = S / 2 / E;
+      link = Math.floor(LINK * k);
+      len = Math.max(2, Math.round(L * k));
+    }
+    items = Array.from({ length: n }, (_, i): ItemPlan => {
+      const s = reveal ? 0 : i * link;
+      return {
+        start: s,
+        len,
+        effect: itemEffect,
+        d,
+        tail: { start: i === 0 ? 0 : s - link, len: i === 0 ? 0 : link },
+      };
+    });
+    if (reveal)
+      forBundles(n, rf, by, items, (bundle, at) => {
+        const R = S - at;
+        const l = Math.max(0, Math.min(LINK, Math.floor(R / 3)));
+        const start = at + l;
+        const len = Math.max(0, Math.min(L, Math.floor((R - l) / 2)));
+        // the line from the last item shown to the first new one; lines between new items come
+        // drawn with them (none starts from a circle not yet there)
+        bundle.forEach((i, j) => {
+          items[i] = {
+            start,
+            len,
+            effect: itemEffect,
+            d,
+            tail: j === 0 ? { start: at, len: l } : { start, len: 0 },
+          };
+        });
+        return at + l;
+      });
+  }
+  const enterEnd = Math.max(chart ? CHART_HEADER : 0, ...items.slice(0, first).map(endOf));
+  return {
+    ...base,
+    effect,
+    items,
+    panel: { start: 0, len: 0 },
+    ...(chart ? { header: { start: 0, len: CHART_HEADER } } : {}),
+    enterEnd,
+    revealEnds: revealEndsOf(items, endOf),
+  };
+}
+
+/**
+ * A frame (relative to the visual) at or after `frame` by which every infographic tail begun by
+ * then — a count, a line, a sweep, and its item's entrance — has ended. A still for one cue may
+ * fall on another cue's tail (they run longer than SETTLE). Items without a tail (stage A kinds)
+ * are not waited for, so their stills stay as they were.
+ */
+export function settledAt(plan: VisualPlan, frame: number): number {
+  let f = frame;
+  for (let pass = 0; pass <= plan.items.length; pass++) {
+    let next = f;
+    for (const it of plan.items) {
+      if (!it.tail || Math.min(it.start, it.tail.start) > next) continue;
+      const end = endOf(it);
+      if (end !== Infinity) next = Math.max(next, end);
+    }
+    if (next === f) return f;
+    f = next;
+  }
+  return f;
+}
+
+/**
+ * Revealed items in bundles (one cue, consecutive items), by cue frame. A bundle starts at its
+ * cue, or once the previous bundle's tail has ended (`plan` returns that end). Items never
+ * revealed start at Infinity with no tail drawn.
+ */
+function forBundles(
+  n: number,
+  rf: number[],
+  by: (number | undefined)[],
+  items: ItemPlan[],
+  plan: (bundle: number[], start: number) => number,
+): void {
+  let tailDone = Math.max(0, ...items.slice(0, 1).map(tailEnd));
+  for (let i = 1; i < n;) {
+    // revealFrames is monotone, so items never revealed are the last ones, never between bundles
+    if (rf[i] === Infinity) {
+      items[i] = { ...items[i]!, start: Infinity, len: 0, tail: { start: Infinity, len: 0 } };
+      i++;
+      continue;
+    }
+    const bundle = [i];
+    while (
+      i + bundle.length < n &&
+      by[i + bundle.length] === by[i] &&
+      rf[i + bundle.length] !== Infinity
+    )
+      bundle.push(i + bundle.length);
+    tailDone = plan(bundle, Math.max(rf[i]!, tailDone));
+    i += bundle.length;
+  }
+}
+
+/** A pie: one sweep over SWEEP frames, slice i its share; legend line i fades in at its edge. */
+function planPie(
+  visual: VisualShape,
+  a: {
+    n: number;
+    reveal: boolean;
+    rf: number[];
+    by: (number | undefined)[];
+    S: number;
+    L: number;
+    first: number;
+  },
+): ItemPlan[] {
+  const { n, reveal, rf, by, S, L } = a;
+  const values = chartValues(visual.rows).map((v) => Math.max(0, v));
+  const total = values.reduce((x, y) => x + y, 0) || 1;
+  const c = [0];
+  for (const v of values) c.push(c[c.length - 1]! + v / total);
+  c[n] = 1;
+  const E = reveal
+    ? Math.max(SWEEP * (c[1] ?? 1), L)
+    : Math.max(SWEEP, ...Array.from({ length: n }, (_, i) => SWEEP * c[i]! + L));
+  let [sweep, len] = [SWEEP, L];
+  if (E > S / 2) {
+    const k = S / 2 / E;
+    sweep = Math.max(2, Math.round(SWEEP * k));
+    len = Math.max(2, Math.round(L * k));
+  }
+  const b = c.map((x) => Math.round(sweep * x));
+  const items = Array.from({ length: n }, (_, i): ItemPlan => {
+    // revealed slices are planned below; the first (or only) entrance sweeps from 0
+    const to = reveal && i === 0 ? b[1]! : b[i + 1]!;
+    return { start: b[i]!, len, effect: 'fade', d: 0, tail: { start: b[i]!, len: to - b[i]! } };
+  });
+  if (reveal)
+    forBundles(n, rf, by, items, (bundle, at) => {
+      const lo = c[bundle[0]!]!;
+      const hi = c[bundle[bundle.length - 1]! + 1]!;
+      const D = Math.max(0, Math.min(Math.round(SWEEP * (hi - lo)), Math.floor((S - at) / 2)));
+      const edge = (x: number) => at + (hi > lo ? Math.round((D * (x - lo)) / (hi - lo)) : 0);
+      for (const j of bundle) {
+        const from = edge(c[j]!);
+        items[j] = {
+          start: from,
+          len: Math.max(0, Math.min(L, Math.floor((S - from) / 2))),
+          effect: 'fade',
+          d: 0,
+          tail: { start: from, len: edge(c[j + 1]!) - from },
+        };
+      }
+      return at + D;
+    });
+  return items;
 }
 
 // ---------- segments, crossfades, scenes ----------

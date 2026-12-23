@@ -23,6 +23,7 @@ import {
 } from '../shared';
 import { CastStrip, CharacterStage } from './Dialogue';
 import { ImageVisual } from './ImageVisual';
+import { InfographicChart, isInfographicChart, StatVisual, StepsVisual } from './infographics';
 import { compose, itemEnter, MotionContext } from './motion';
 import { planScene, type ItemPlan } from '../motion-timing';
 import { measureSubtitles, type ProbeItem, type ProbeResult } from './probe';
@@ -282,6 +283,26 @@ const SceneComp: React.FC<SceneProps> = ({
                           src: assetPaths[im.src] ?? im.src,
                         }))}
                         cues={segCues}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'stat' ? (
+                      <StatVisual
+                        entries={visual.entries ?? []}
+                        cues={segCues}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'steps' ? (
+                      <StepsVisual
+                        entries={visual.entries ?? []}
+                        cues={segCues}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'chart' && isInfographicChart(visual.attrs.type) ? (
+                      <InfographicChart
+                        type={visual.attrs.type}
+                        rows={visual.rows ?? []}
+                        cues={segCues}
+                        {...(visual.attrs.unit ? { unit: visual.attrs.unit } : {})}
                         fontFamily={fontFamily}
                       />
                     ) : visual.type === 'chart' ? (

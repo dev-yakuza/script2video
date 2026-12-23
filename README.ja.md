@@ -7,7 +7,8 @@ Markdown で台本を書くと、ナレーション付きの解説動画がで�
 > **ステータス:** 正式公開前（0.x）。1.0 までは台本の形式が変わる可能性があります。
 
 **サンプル**（素材はすべてこのプロジェクト用に作った CC0）: `videos/sample-ko`（韓国語の進行役 + 会話 1 行）、
-`videos/sample-dialogue-ko`（キャラクター 2 人、リアクション、効果音）、`videos/sample-en`（英語、ダークテーマ、チャートと比較）。
+`videos/sample-dialogue-ko`（キャラクター 2 人、リアクション、効果音）、`videos/sample-en`（英語、ダークテーマ、チャートと比較）、
+`videos/sample-infographic-ko`（数え上がる数字、手順、折れ線・円グラフ）。
 
 ## ライセンスについて（業務で使う前にお読みください）
 
@@ -218,7 +219,7 @@ sha256）が入り、絵がない face があると `null` になります。1 �
 同じリファレンスに従い、結果に `lint` / `check` を実行します。
 
 ビジュアル: `::title`、`::image`（拡大、circle / box / highlight / spotlight / arrow の表示、画像の切り替え、
-ゆっくりした Ken Burns の動き）、`:::bullets`、`:::code`（行の強調）、`:::table`（行の強調）、`:::chart`（棒グラフ）、
+ゆっくりした Ken Burns の動き）、`:::bullets`、`:::code`（行の強調）、`:::table`（行の強調）、`:::chart`（横棒・縦棒・折れ線・円）、`:::stat`（数え上がる数字）、`:::steps`（手順）、
 `:::compare`（2–3 列）、`:::gallery`、`:::quote`、`:::markdown`、`:::split`（画像 + テキスト）、
 `:::diagram`（mermaid）、`::video`。
 ナレーションがあるのに最初のビジュアルがない、またはラベルのない `::title` のシーン（ナレーションが何もない背景で始まる）には、
@@ -229,13 +230,17 @@ sha256）が入り、絵がない face があると `null` になります。1 �
 `::thumbnail` がないとき、サムネイルはビジュアルのある最初のシーンの最初のビジュアルの中ほどです（キャラクターがいれば最初のシーン）。
 動き（0.14）: ビジュアルは短い効果で現れ（リストの項目は順番に）、次のビジュアルへは短いクロスフェードで
 切り替わります。ビジュアルに `appear=fade|rise|pop|wipe|none` を付けると登場の効果を選べます（table は
-`pop` と `wipe` を `rise` で描きます）。bullets、table、chart、compare、gallery、markdown、split に
+`pop` と `wipe` を `rise` で描きます）。bullets、table、chart、compare、gallery、markdown、split、stat、steps に
 `reveal=cue` を付けると、各項目はその項目を強調する cue で現れます。cue は表示と強調を同時に行い、
 表示だけを行う cue はありません。frontmatter か出力に `animation: off` と書くと、0.13 と同じく登場の
 効果とクロスフェードがなくなります。ただし `reveal=cue` はそのまま動き、長さ 0 のビジュアルは描かず、
 gallery の絵は字幕の下にあるため、静止画は 0.13 と異なることがあります。キャラクターの動作を決める
 `motion=` とは別の設定です。`reveal=cue` のシーンから選ばれたサムネイルには最初の項目しか
 映らないことがあるので、決まった絵が必要なら `::thumbnail` を使ってください。
+インフォグラフィック（0.15）: `:::stat` は 1〜4 個の数字を見せ、金額のような値は 0 から数え上げ（小さい数・年・番号はそのまま現れる）（`- **1,200円** 月の平均費用`）、
+`:::steps` は番号付きの手順を線でつなぎます。`:::chart{type=column|line|pie}` で横棒グラフのほかに縦棒、
+折れ線、円グラフを描きます。どれも `reveal=cue` が使えます。以前は `type=` が無視されていたため、すでに
+`type=pie` と書いたチャートは円グラフとして描かれるようになります。
 音: 話している間は自動で小さくなる BGM、合成した効果音（`sfx: auto`）、シーンのフェード。
 見た目: `theme: light | dark`、隅のロゴ、`subtitleStyle`（サイズ、位置、色、フォント）。
 

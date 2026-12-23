@@ -65,8 +65,14 @@ export const DIRECTIVES: Record<
   table: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
   chart: {
     placement: 'container',
-    attrs: { unit: 'text', appear: 'presentation', reveal: 'presentation' },
+    // type: content (a pie says "parts of a whole"), read by visualContent; not screen text
+    attrs: { unit: 'text', type: 'text', appear: 'presentation', reveal: 'presentation' },
   },
+  stat: {
+    placement: 'container',
+    attrs: { appear: 'presentation', reveal: 'presentation', count: 'presentation' },
+  },
+  steps: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
   diagram: { placement: 'container', attrs: { appear: 'presentation' } },
   quote: { placement: 'container', attrs: { by: 'text', appear: 'presentation' } },
   compare: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
@@ -555,7 +561,15 @@ function visualContent(v: Visual): unknown {
     case 'table':
       return { rows: v.rows?.map((r) => r.map(text)) };
     case 'chart':
-      return { rows: v.rows?.map((r) => r.map(text)), unit: t(v.attrs.unit) };
+      return {
+        rows: v.rows?.map((r) => r.map(text)),
+        unit: t(v.attrs.unit),
+        // infographic plan 4.2: only a non-bar type, so bar charts hash as before
+        ...(v.attrs.type && v.attrs.type !== 'bar' ? { type: v.attrs.type } : {}),
+      };
+    case 'stat':
+    case 'steps':
+      return { entries: v.entries?.map((e) => ({ t: text(e.title), x: text(e.text) })) };
     case 'bullets':
       return { items: v.items?.map(text) };
     case 'compare':
@@ -593,6 +607,13 @@ function visualScreenText(v: Visual, push: (attr: string, s: string) => void) {
       break;
     case 'bullets':
       v.items?.forEach((s) => push('item', s));
+      break;
+    case 'stat':
+    case 'steps':
+      v.entries?.forEach((e) => {
+        push('title', e.title);
+        if (e.text) push('text', e.text);
+      });
       break;
     case 'compare':
       v.columns?.forEach((c) => {
@@ -695,6 +716,7 @@ export function presentationAttrs(
   // motion plan 4.2: the defaults equal leaving them out
   if (out.appear === 'auto') delete out.appear;
   if (out.reveal === 'off') delete out.reveal;
+  if (out.count === 'on') delete out.count;
   return out;
 }
 

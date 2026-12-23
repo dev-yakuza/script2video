@@ -19,7 +19,7 @@ import {
   type Side,
   type StageSwitch,
 } from './shared.js';
-import { planScene, type Animation } from './motion-timing.js';
+import { planScene, settledAt, type Animation } from './motion-timing.js';
 
 /** Frames after a change before it is taken: a zoom (12) and a mark fade (6) with margin. */
 export const SETTLE = 20;
@@ -85,6 +85,15 @@ export function stillPoints(scenes: TimelineScene[], opts: StillPointOptions): S
       const g = segments.find((s) => frame >= s.from && frame < s.to);
       return g ? Math.max(frame, Math.min(g.from + g.plan.enterEnd + 2, g.to - 1)) : frame;
     };
+    /** With animation, wait for infographic tails begun by `frame` (count, line, sweep) + 2. */
+    const tails = (frame: number): number => {
+      if (animation !== 'full') return frame;
+      const g = segments.find((s) => frame >= s.from && frame < s.to);
+      if (!g) return frame;
+      const f = g.from + settledAt(g.plan, frame - g.from);
+      // never into the visual's end nor the closing fade
+      return f === frame ? frame : Math.min(f + 2, g.to - 1, last);
+    };
     const raw: { frame: number; reason: string; segment: number }[] = [];
     /**
      * A change at `change`, taken at `frame` (once settled) but not past `to` (its visual's end)
@@ -96,14 +105,21 @@ export function stillPoints(scenes: TimelineScene[], opts: StillPointOptions): S
       // `lead`: frames the change needs to show at all (a zoom, a slide, a pose starting)
       return end - change < lead ? null : Math.max(0, Math.min(frame, end));
     };
-    const add = (frame: number | null, reason: string) => {
-      if (frame !== null) raw.push({ frame, reason, segment: segmentOf(frame) });
+    /**
+     * `waitTails`: stills of the visual itself (start, visual, cue) wait for its tails; a face,
+     * stage or motion still moved later could miss its own change (its reason is judged at the
+     * frame given), so those stay put.
+     */
+    const add = (frame: number | null, reason: string, waitTails = false) => {
+      if (frame === null) return;
+      const f = waitTails ? Math.max(frame, tails(frame)) : frame;
+      raw.push({ frame: f, reason, segment: segmentOf(f) });
     };
-    if (segments.length === 0) add(at(0, SETTLE), 'start');
+    if (segments.length === 0) add(at(0, SETTLE), 'start', true);
     segments.forEach((s, i) =>
       i === 0
-        ? add(at(Math.max(0, s.from), settled(s), s.to), 'start')
-        : add(at(s.from, settled(s), s.to, SHOWS), `visual:${s.visual.type}`),
+        ? add(at(Math.max(0, s.from), settled(s), s.to), 'start', true)
+        : add(at(s.from, settled(s), s.to, SHOWS), `visual:${s.visual.type}`, true),
     );
     scene.cues.forEach((c, k) => {
       const owner = planned.cueOwners[k];
@@ -111,7 +127,7 @@ export function stillPoints(scenes: TimelineScene[], opts: StillPointOptions): S
       if (!g || !owner) {
         // no visuals at all: as before; a cue no drawn visual holds shows nothing: no still
         if (segments.length === 0)
-          add(at(c.frame, c.frame + SETTLE, dur, SHOWS), `cue:"${c.phrase}"`);
+          add(at(c.frame, c.frame + SETTLE, dur, SHOWS), `cue:"${c.phrase}"`, true);
         return;
       }
       // the items this cue reveals have entered; with animation, the first entrance too
@@ -121,7 +137,7 @@ export function stillPoints(scenes: TimelineScene[], opts: StillPointOptions): S
         c.frame + Math.max(SETTLE, rEnd - c.frame + 2),
         animation === 'full' ? g.from + g.plan.enterEnd + 2 : -Infinity,
       );
-      add(at(c.frame, frame, g.to, SHOWS), `cue:"${c.phrase}"`);
+      add(at(c.frame, frame, g.to, SHOWS), `cue:"${c.phrase}"`, true);
     });
 
     const sides = opts.stage[scene.id];

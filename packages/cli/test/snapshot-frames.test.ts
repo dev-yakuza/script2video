@@ -56,6 +56,23 @@ describe('snapshotFrames', () => {
     expect(frameOf(scene({ visuals, cues: [cue(200), cue(40)] }))).toBe(60);
   });
 
+  it('waits for a count another cue started (infographic plan R1)', () => {
+    const stat = V(
+      'stat',
+      { reveal: 'cue' },
+      {
+        entries: [
+          { title: '1,200원', text: '' },
+          { title: '2,400원', text: '' },
+        ],
+      },
+    );
+    const cues = [cue(94, { highlight: '0' }), cue(100, { highlight: '1' })];
+    // the earliest cue's tile (114) falls in card 1's count [100, 124): 124 + 2
+    expect(frameOf(scene({ visuals: [{ startFrame: 0, visual: stat }], cues }))).toBe(126);
+    expect(frameOf(scene({ visuals: [{ startFrame: 0, visual: stat }], cues }), 'off')).toBe(114);
+  });
+
   it('a revealing cue waits for what it reveals', () => {
     const visuals = [{ startFrame: 0, visual: bullets(3, { reveal: 'cue' }) }];
     // revealed item enters over 12 from 50: max(70, 64) = 70

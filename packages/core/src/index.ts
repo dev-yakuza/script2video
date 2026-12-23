@@ -250,3 +250,6 @@ export {
   type Drift,
   type PickResult,
 } from './pick.js';
+export { NUMBER_BODY } from './numbers.js';
+export { cleanDescription, entryOf, type Entry } from './entries.js';
+export { CHART_TYPES, type ChartType } from './schema.js';

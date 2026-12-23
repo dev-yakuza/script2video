@@ -1,0 +1,609 @@
+{
+  "version": 1,
+  "lang": "ko",
+  "entries": {
+    "556f12df6e0a4d195d0e54de": {
+      "src": "556f12df6e0a4d195d0e54de.wav",
+      "duration": 2.119,
+      "words": [
+        {
+          "text": "웹",
+          "start": 0,
+          "end": 0.24
+        },
+        {
+          "text": "폰트를",
+          "start": 0.64,
+          "end": 0.96
+        },
+        {
+          "text": "손본",
+          "start": 0.96,
+          "end": 1.44
+        },
+        {
+          "text": "결과",
+          "start": 1.44,
+          "end": 1.76
+        },
+        {
+          "text": "입니다",
+          "start": 1.76,
+          "end": 2.08
+        }
+      ],
+      "heard": "웹 폰트를 손 본 결과입니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "60077762440816670",
+      "attempt": 1,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 207.6,
+      "ending": -3.9,
+      "sim": 0.9847,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "c5ab55dc44a39a3252179c04",
+      "pickKey": "28d5436a27d3127185d93766",
+      "tried": 1,
+      "takes": {
+        "0": {
+          "ok": false,
+          "f0": 363.5,
+          "raw": null,
+          "ending": null,
+          "rate": 4.44
+        },
+        "1": {
+          "ok": true,
+          "f0": 207.6,
+          "raw": null,
+          "ending": null,
+          "rate": 5.29
+        }
+      }
+    },
+    "88c073442ca9cc4e2cd57678": {
+      "src": "88c073442ca9cc4e2cd57678.wav",
+      "duration": 5.806,
+      "words": [
+        {
+          "text": "폰트",
+          "start": 0,
+          "end": 0.32
+        },
+        {
+          "text": "로딩",
+          "start": 0.32,
+          "end": 0.72
+        },
+        {
+          "text": "시간",
+          "start": 0.72,
+          "end": 1.12
+        },
+        {
+          "text": "이",
+          "start": 1.12,
+          "end": 1.44
+        },
+        {
+          "text": "칠백구십",
+          "start": 1.68,
+          "end": 2.48
+        },
+        {
+          "text": "밀리",
+          "start": 2.48,
+          "end": 2.72
+        },
+        {
+          "text": "초",
+          "start": 2.72,
+          "end": 2.88
+        },
+        {
+          "text": "줄었고",
+          "start": 2.88,
+          "end": 3.52
+        },
+        {
+          "text": "첫",
+          "start": 3.76,
+          "end": 4
+        },
+        {
+          "text": "화면",
+          "start": 4,
+          "end": 4.48
+        },
+        {
+          "text": "은",
+          "start": 4.48,
+          "end": 4.48
+        },
+        {
+          "text": "세",
+          "start": 4.56,
+          "end": 4.8
+        },
+        {
+          "text": "배",
+          "start": 4.8,
+          "end": 4.88
+        },
+        {
+          "text": "빨라졌",
+          "start": 4.88,
+          "end": 5.28
+        },
+        {
+          "text": "습니다",
+          "start": 5.28,
+          "end": 5.76
+        }
+      ],
+      "heard": "폰트 로딩 시간이 칠백구십밀리초 줄었고 첫 타면은 세 배 빨라졌습니다.",
+      "cer": 0.034,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "5645341916260197000",
+      "attempt": 0,
+      "pauseRemoved": 0.32,
+      "checks": [],
+      "f0": 241.2,
+      "ending": 1.4,
+      "sim": 0.9913,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "9e9d36bc4e8b10c4ebe974cd",
+      "pickKey": "2990846862f4afe345fa7afe",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 241.2,
+          "raw": null,
+          "ending": null,
+          "rate": 5.03
+        }
+      }
+    },
+    "9f9253277b9b5506cd1583a0": {
+      "src": "9f9253277b9b5506cd1583a0.wav",
+      "duration": 2.0239,
+      "words": [
+        {
+          "text": "작업",
+          "start": 0,
+          "end": 0.48
+        },
+        {
+          "text": "은",
+          "start": 0.48,
+          "end": 0.72
+        },
+        {
+          "text": "네",
+          "start": 0.96,
+          "end": 1.12
+        },
+        {
+          "text": "단계",
+          "start": 1.12,
+          "end": 1.44
+        },
+        {
+          "text": "였습니다",
+          "start": 1.52,
+          "end": 2
+        }
+      ],
+      "heard": "작업은 네 단계였습니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "376765169915031200",
+      "attempt": 0,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 201.6,
+      "ending": -2.8,
+      "sim": 0.9822,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "85e42617fe43fb9be355e593",
+      "pickKey": "73f0029d950dfd1c572dce4c",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 201.6,
+          "raw": null,
+          "ending": null,
+          "rate": 5
+        }
+      }
+    },
+    "35e662992269d3e80e7fe5b7": {
+      "src": "35e662992269d3e80e7fe5b7.wav",
+      "duration": 5.5862,
+      "words": [
+        {
+          "text": "먼저",
+          "start": 0,
+          "end": 0.32
+        },
+        {
+          "text": "측정",
+          "start": 0.32,
+          "end": 0.8
+        },
+        {
+          "text": "하고",
+          "start": 0.8,
+          "end": 1.52
+        },
+        {
+          "text": "필요",
+          "start": 1.76,
+          "end": 2
+        },
+        {
+          "text": "한",
+          "start": 2,
+          "end": 2.16
+        },
+        {
+          "text": "폰트를",
+          "start": 2.16,
+          "end": 2.64
+        },
+        {
+          "text": "미리",
+          "start": 2.64,
+          "end": 2.88
+        },
+        {
+          "text": "받은",
+          "start": 2.88,
+          "end": 3.28
+        },
+        {
+          "text": "뒤",
+          "start": 3.28,
+          "end": 3.68
+        },
+        {
+          "text": "쓰는",
+          "start": 3.92,
+          "end": 4.32
+        },
+        {
+          "text": "글자",
+          "start": 4.32,
+          "end": 4.64
+        },
+        {
+          "text": "만",
+          "start": 4.64,
+          "end": 4.8
+        },
+        {
+          "text": "남겼",
+          "start": 4.8,
+          "end": 5.04
+        },
+        {
+          "text": "습니다",
+          "start": 5.04,
+          "end": 5.52
+        }
+      ],
+      "heard": "먼저 측정하고 필요한 폰트를 미리 받은 뒤 쓰는 글자만 남겼습니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "6337813700280185000",
+      "attempt": 0,
+      "pauseRemoved": 0.45,
+      "checks": [],
+      "f0": 223.7,
+      "ending": -2.4,
+      "sim": 0.9915,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "4bd66cb6b3c1ae5fa62f03c4",
+      "pickKey": "6c9f531098b3068792e45ce8",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 223.7,
+          "raw": null,
+          "ending": null,
+          "rate": 4.89
+        }
+      }
+    },
+    "e68eb6704709f9957e2f0035": {
+      "src": "e68eb6704709f9957e2f0035.wav",
+      "duration": 2.645,
+      "words": [
+        {
+          "text": "마지막",
+          "start": 0,
+          "end": 0.64
+        },
+        {
+          "text": "으로",
+          "start": 0.64,
+          "end": 1.04
+        },
+        {
+          "text": "다시",
+          "start": 1.36,
+          "end": 1.68
+        },
+        {
+          "text": "측정",
+          "start": 1.68,
+          "end": 2.08
+        },
+        {
+          "text": "했습니다",
+          "start": 2.08,
+          "end": 2.64
+        }
+      ],
+      "heard": "마지막으로 다시 측정했습니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "31609603872639920",
+      "attempt": 0,
+      "pauseRemoved": 0.24,
+      "checks": [],
+      "f0": 196.5,
+      "ending": 1.21,
+      "sim": 0.9808,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "a7be18c2d69d64644bebeeb6",
+      "pickKey": "ac97e1b6c892b28ffe04d744",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 196.5,
+          "raw": null,
+          "ending": null,
+          "rate": 4.92
+        }
+      }
+    },
+    "53eef41a51f2f7682c223ca4": {
+      "src": "53eef41a51f2f7682c223ca4.wav",
+      "duration": 3.2766,
+      "words": [
+        {
+          "text": "첫",
+          "start": 0,
+          "end": 0.24
+        },
+        {
+          "text": "화면",
+          "start": 0.32,
+          "end": 0.56
+        },
+        {
+          "text": "이",
+          "start": 0.56,
+          "end": 0.64
+        },
+        {
+          "text": "뜨는",
+          "start": 0.64,
+          "end": 0.88
+        },
+        {
+          "text": "시간",
+          "start": 0.88,
+          "end": 1.2
+        },
+        {
+          "text": "은",
+          "start": 1.2,
+          "end": 1.52
+        },
+        {
+          "text": "매주",
+          "start": 1.84,
+          "end": 2.08
+        },
+        {
+          "text": "조금",
+          "start": 2.08,
+          "end": 2.4
+        },
+        {
+          "text": "씩",
+          "start": 2.4,
+          "end": 2.56
+        },
+        {
+          "text": "줄었습니다",
+          "start": 2.56,
+          "end": 3.2
+        }
+      ],
+      "heard": "첫 화면이 뜨는 시간은 매주 조금씩 줄었습니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "4638365359989545000",
+      "attempt": 0,
+      "pauseRemoved": 0.05,
+      "checks": [],
+      "f0": 218.6,
+      "ending": -1.5,
+      "sim": 0.9861,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "965386fd3bd4a0b850e31583",
+      "pickKey": "d0bc00a4e7a8aff13c108778",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 218.6,
+          "raw": null,
+          "ending": null,
+          "rate": 5.94
+        }
+      }
+    },
+    "99fb8c2c1d6e93e6c589cc38": {
+      "src": "99fb8c2c1d6e93e6c589cc38.wav",
+      "duration": 5.238,
+      "words": [
+        {
+          "text": "남은",
+          "start": 0,
+          "end": 0.4
+        },
+        {
+          "text": "지연",
+          "start": 0.4,
+          "end": 0.72
+        },
+        {
+          "text": "의",
+          "start": 0.72,
+          "end": 0.8
+        },
+        {
+          "text": "절반",
+          "start": 0.8,
+          "end": 1.2
+        },
+        {
+          "text": "이상",
+          "start": 1.2,
+          "end": 1.44
+        },
+        {
+          "text": "은",
+          "start": 1.44,
+          "end": 1.6
+        },
+        {
+          "text": "여전히",
+          "start": 1.6,
+          "end": 1.92
+        },
+        {
+          "text": "폰트였고",
+          "start": 1.92,
+          "end": 2.72
+        },
+        {
+          "text": "이미지",
+          "start": 3.04,
+          "end": 3.36
+        },
+        {
+          "text": "와",
+          "start": 3.36,
+          "end": 3.52
+        },
+        {
+          "text": "스크립트가",
+          "start": 3.52,
+          "end": 4.24
+        },
+        {
+          "text": "뒤를",
+          "start": 4.24,
+          "end": 4.56
+        },
+        {
+          "text": "이었습니다",
+          "start": 4.56,
+          "end": 5.2
+        }
+      ],
+      "heard": "남은 지연의 절반 이상은 여전히 폰트였고 이미지와 스크립트가 뒤를 이었습니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "6087079634349095000",
+      "attempt": 0,
+      "pauseRemoved": 0.56,
+      "checks": [],
+      "f0": 206.4,
+      "ending": -0.3,
+      "sim": 0.9889,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "bac1e54d21166e0f8a0baea5",
+      "pickKey": "b64a7563339681026f154725",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 206.4,
+          "raw": null,
+          "ending": null,
+          "rate": 6.35
+        }
+      }
+    }
+  },
+  "sentences": {
+    "result:1:0": "556f12df6e0a4d195d0e54de",
+    "result:1:1": "88c073442ca9cc4e2cd57678",
+    "steps:1:0": "9f9253277b9b5506cd1583a0",
+    "steps:1:1": "35e662992269d3e80e7fe5b7",
+    "steps:1:2": "e68eb6704709f9957e2f0035",
+    "trend:1:0": "53eef41a51f2f7682c223ca4",
+    "trend:3:0": "99fb8c2c1d6e93e6c589cc38"
+  },
+  "env": {
+    "tts": {
+      "id": "script2video-tts",
+      "wrapper_version": "0.4.0",
+      "lock_hash": "1833f658cbb515eb",
+      "models": {
+        "qwen3-tts-1.7b-customvoice": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+        "qwen3-tts-0.6b-customvoice": "85e237c12c027371202489a0ec509ded67b5e4b5",
+        "qwen3-tts-1.7b-voicedesign": "5ecdb67327fd37bb2e042aab12ff7391903235d3",
+        "qwen3-tts-1.7b-base": "fd4b254389122332181a7c3db7f27e918eec64e3",
+        "qwen3-asr-0.6b": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
+        "qwen3-forcedaligner-0.6b": "c7cbfc2048c462b0d63a45797104fc9db3ad62b7",
+        "supertonic-3": "3cadd1ee6394adea1bd021217a0e650ede09a323"
+      },
+      "loaded": [],
+      "device": "mps",
+      "torch": "2.14.1",
+      "transformers": "4.57.3",
+      "uptime_s": 1.7
+    },
+    "aligner": {
+      "id": "script2video-aligner",
+      "wrapper_version": "0.4.0",
+      "lock_hash": "fa35472df4f8f6d3",
+      "models": {
+        "qwen3-forcedaligner-0.6b": "c7cbfc2048c462b0d63a45797104fc9db3ad62b7",
+        "qwen3-asr-0.6b": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0"
+      },
+      "loaded": [],
+      "device": "mps",
+      "torch": "2.14.1",
+      "transformers": "4.57.6",
+      "uptime_s": 1.8
+    }
+  }
+}

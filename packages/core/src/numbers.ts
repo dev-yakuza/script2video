@@ -1,5 +1,12 @@
 /** Number readings shared by the ASR round-trip check and the aligner input (PLAN 5.2 / 5.3). */
 
+/**
+ * A number on screen (infographic plan 3.4): sign (`+`, `-`, U+2212), digits with thousands commas
+ * or plain, an optional fraction. Unanchored source; chart values match it whole. The renderer keeps
+ * a copy (count-up); a shared case table checks both.
+ */
+export const NUMBER_BODY = '[+\\-\u2212]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?';
+
 const KO_DIGITS = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
 const KO_SMALL = ['', '십', '백', '천'];
 const KO_LARGE = ['', '만', '억', '조'];

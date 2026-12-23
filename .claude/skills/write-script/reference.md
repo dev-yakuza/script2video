@@ -106,6 +106,24 @@ acting:                                   # optional; both default to on
 
 ::video{src=assets/clip.mp4 start=2}
 
+:::stat
+- **1,200원** a month
+- **3x** faster
+:::
+
+:::steps
+- **Apply** online
+- **Review** 2–4 weeks
+- **Receive**
+:::
+
+:::chart{type=pie unit=%}
+| channel | share |
+| --- | --- |
+| search | 45 |
+| social | 55 |
+:::
+
 :::markdown
 ## A text card
 Paragraphs with **bold** and `code`.
@@ -173,7 +191,7 @@ the motion of visuals; `motion=` on a speaker is the character's gesture.
   (titles, quotes, lists and text cards rise; images, video, code and diagrams fade; gallery images
   pop). A table draws `pop` and `wipe` as `rise`. The first visual of a scene that is an image or
   a video appears at once unless `appear=` says otherwise.
-- `reveal=cue` on bullets, table, chart, compare, gallery, markdown, split: the first item shows
+- `reveal=cue` on bullets, table, chart, compare, gallery, markdown, split, stat, steps: the first item shows
   with the block, each other appears at the first cue pointing at it or a later item
   (`highlight=` / `row=` as below; skipped items appear together). Such a cue also highlights:
   there is no cue that only reveals. `reveal=off` (the default) needs no cue: the items enter with
@@ -198,6 +216,67 @@ host: 먼저 :cue[미리 받기]{highlight=0}부터 봅시다. 다음은 :cue[�
 ::title[정리]{appear=pop}
 ```
 
+## Infographics
+
+- `:::stat`: 1–4 list items, each a value in `**…**` and a short description
+  (`- **1,200원** 한 달 평균 비용`). Put a space after the closing `**`; a particle written right
+  after it joins the value (`**30%**가`). A lead word of up to 6 characters without digits may
+  come before the value (`약 **1,200원**`). Values count up from 0 when they are amounts: one
+  number, no Latin letters before it, written with commas from 1,000 (`1,200`, not `1200`), at
+  least 100 units (`99.9%`, `790ms`; `3배` or `50%` just appear). Years (`2019년`), ids
+  (`제121조`, `502호`, `1위`, a bare `119`) and versions are not counted; `count=off` stops counting
+  for any other id (an id with a particle, like `**119**에`, does count). A unit that starts with
+  호·동·층·위 is not counted either, currencies included (`100위안`, `50,000동`).
+- `:::steps`: 2–7 list items joined by a line, numbered; a bold start is the step's name
+  (`- **신청** 온라인으로 서류 제출`), otherwise the whole item is. Across in 16:9 up to 5 steps,
+  down in 9:16 and 1:1, or with more than 5. Works as a timeline (`- **2019** 출시`).
+- `:::chart{type=bar|column|line|pie}`: `bar` (the default) as before; `column` vertical bars (no
+  negative values); `line` points joined in order (negative values allowed; 0 is always in range);
+  `pie` parts of a whole (at least 2 rows, values above 0; with `unit=%` lint warns when they do
+  not add up to 100). More than 8 rows (pie, column) or 12 (line) get a `chart-rows` warning.
+  New types take one number per value (`1,200`, `-3.5`). Pie slice 0 takes the theme accent,
+  others a fixed palette that may be close to a custom accent. Before 0.15 `type=` was ignored:
+  a script with `type=pie` now draws a pie.
+- Highlights: stat and steps take `highlight=` (0-based), charts `row=` (1-based). In steps,
+  line and pie charts a highlight never brings an item in early (the order is the picture);
+  `reveal=cue` adds the line or slice at the cue, or once the one before has finished drawing.
+
+<!-- s2v:example -->
+```md
+:::stat{reveal=cue}
+- **790ms** 폰트 로딩
+- **−12.5%** 이탈률
+:::
+
+host: 로딩 시간 다음으로 :cue[이탈률]{highlight=1}이 줄었습니다.
+
+:::chart{type=line unit=%}
+| 월 | 전환율 |
+| --- | --- |
+| 1월 | 2.1 |
+| 2월 | 2.8 |
+:::
+
+host: 전환율은 꾸준히 올랐습니다.
+
+:::steps{reveal=cue}
+- **신청** 온라인으로 서류 제출
+- **심사** 2–4주
+- **발급**
+:::
+
+host: 신청한 뒤 :cue[심사]{highlight=1}를 거쳐 :cue[발급]{highlight=2}됩니다.
+
+:::chart{type=pie unit=%}
+| 경로 | 비율 |
+| --- | --- |
+| 검색 | 60 |
+| 소셜 | 40 |
+:::
+
+host: 방문의 절반 이상은 검색에서 왔습니다.
+```
+
 ## Narration
 
 - A paragraph is narration; sentences split at `.`, `?`, `!` (ja: `。！？`).
@@ -210,7 +289,7 @@ host: 먼저 :cue[미리 받기]{highlight=0}부터 봅시다. 다음은 :cue[�
     - `show=assets/next.png` switches to another image from that word (crossfade)
     - an image without zoom/x/y cues drifts slowly (Ken Burns); `::image{src=… kenburns=off}`
   - code: `line=3` or `line=2-4`
-  - bullets: `highlight=0` (0-based item)
+  - bullets, stat, steps: `highlight=0` (0-based item)
   - table, chart: `row=2` or `row=2-3` (1-based body rows)
   - compare: `highlight=1` (0-based column); gallery: `highlight=2` (0-based image)
   - diagram: `node=B` (flowchart node id); markdown / split: `highlight=1` (0-based block)

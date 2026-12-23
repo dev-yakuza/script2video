@@ -58,6 +58,9 @@ export function itemCount(v: Visual): number {
     case 'markdown':
     case 'split':
       return v.md?.length ?? 0;
+    case 'stat':
+    case 'steps':
+      return v.entries?.length ?? 0;
     default:
       return 0;
   }

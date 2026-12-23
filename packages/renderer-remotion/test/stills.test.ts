@@ -261,6 +261,80 @@ describe('stillPoints: entrances (motion plan 4.5)', () => {
     ]);
   });
 
+  it('a still never shows a count another cue started half done (infographic plan R1)', () => {
+    const stat = {
+      kind: 'visual',
+      line: 1,
+      type: 'stat',
+      attrs: { reveal: 'cue' },
+      entries: [
+        { title: '1,200원', text: '' },
+        { title: '2,400원', text: '' },
+      ],
+    } as Visual;
+    const sc = scene({
+      visuals: [{ startFrame: 0, visual: stat }],
+      cues: [
+        { frame: 94, phrase: 'c', attrs: { highlight: '0' } },
+        { frame: 100, phrase: 'a', attrs: { highlight: '1' } },
+        { frame: 102, phrase: 'b', attrs: { highlight: '0' } },
+      ],
+    });
+    // card 1 counts over [100, 124): the cues' still waits for it (+2)
+    expect(frames(points(sc))).toEqual([
+      [26, ['start']],
+      [126, ['cue:"c"', 'cue:"a"', 'cue:"b"']],
+    ]);
+  });
+
+  it('a face still does not wait for a count (it would miss its own change)', () => {
+    const stat = {
+      kind: 'visual',
+      line: 1,
+      type: 'stat',
+      attrs: { reveal: 'cue' },
+      entries: [
+        { title: '1,200원', text: '' },
+        { title: '2,400원', text: '' },
+      ],
+    } as Visual;
+    const sc = scene({
+      visuals: [{ startFrame: 0, visual: stat }],
+      cues: [{ frame: 100, phrase: 'x', attrs: { highlight: '1' } }],
+      audio: [line('a', 'happy', 101, 4)],
+    } as Partial<TimelineScene>);
+    const opts = {
+      cast: [art('a', ['neutral', 'happy'])],
+      stage: onStage([{ frame: -1000, keys: ['a'] }]),
+    };
+    // the face keeps its frame (109, during the count); the cue's still waits for the count
+    expect(frames(points(sc, opts))).toEqual([
+      [26, ['start']],
+      [109, ['face:a=happy']],
+      [133, ['cue:"x"', 'face:a=neutral']],
+    ]);
+  });
+
+  it('a tail wait stops before the closing fade', () => {
+    const stat = {
+      kind: 'visual',
+      line: 1,
+      type: 'stat',
+      attrs: { reveal: 'cue' },
+      entries: [
+        { title: '1,200원', text: '' },
+        { title: '2,400원', text: '' },
+      ],
+    } as Visual;
+    const sc = scene({
+      durationFrames: 200,
+      visuals: [{ startFrame: 0, visual: stat }],
+      cues: [{ frame: 160, phrase: 'x', attrs: { highlight: '1' } }],
+    });
+    const taken = frames(points(sc, { transition: 'fade' })).map(([f]) => f as number);
+    expect(Math.max(...taken)).toBeLessThanOrEqual(200 - 1 - FADE_FRAMES);
+  });
+
   it('a cue early in a staggered entrance waits for it (full only)', () => {
     const sc = scene({
       visuals: [

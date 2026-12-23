@@ -126,6 +126,8 @@ export const APPEAR_KINDS = [
   'markdown',
   'split',
   'diagram',
+  'stat',
+  'steps',
 ] as const;
 /** Visual blocks that take `reveal=cue`: their items appear at the cues that point at them. */
 export const REVEAL_KINDS = [
@@ -136,7 +138,12 @@ export const REVEAL_KINDS = [
   'gallery',
   'markdown',
   'split',
+  'stat',
+  'steps',
 ] as const;
+/** `:::chart{type=…}` (infographic plan 3.3); no `type` is `bar`. */
+export const CHART_TYPES = ['bar', 'column', 'line', 'pie'] as const;
+export type ChartType = (typeof CHART_TYPES)[number];
 export const LAYOUTS = ['presenter', 'dialogue', 'fullscreen', 'shorts'] as const;
 
 /** Subtitle look (PLAN 5.4). Frontmatter `subtitleStyle`, overridable per output. */
@@ -387,6 +394,8 @@ export interface Visual {
   images?: { src: string; caption?: string }[];
   /** markdown: simplified rich text (headings, paragraphs, list items). */
   md?: MdBlock[];
+  /** stat: value and description per item; steps: name and description (infographic plan 4.1). */
+  entries?: { title: string; text: string }[];
   /** Raw body for other containers (code, table, chart ...). */
   body?: string;
 }

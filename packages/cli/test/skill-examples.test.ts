@@ -43,7 +43,18 @@ describe('write-script skill examples', () => {
   it('has the examples it promises', () => {
     expect(examples.length + marked('frontmatter').length).toBeGreaterThanOrEqual(5);
     const all = examples.join('\n');
-    for (const syntax of ['{emo=', ':emo{', ':react{', ':look{', '::enter{', '::exit{'])
+    for (const syntax of [
+      '{emo=',
+      ':emo{',
+      ':react{',
+      ':look{',
+      '::enter{',
+      '::exit{',
+      ':::stat',
+      ':::steps',
+      'type=pie',
+      'type=line',
+    ])
       expect(all).toContain(syntax);
   });
 
