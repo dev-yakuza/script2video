@@ -270,6 +270,15 @@ and the pictures in `:::split` / `:::gallery` are not refitted yet. Since 0.13.0
 smaller than before, so stills approved on an earlier version differ from a re-render. Without
 `::thumbnail`, the thumbnail is the middle of the first visual of the first scene that shows one
 (the first scene with characters).
+Motion (0.14): visuals enter with a short effect, list items one after another, and replace each
+other with a short crossfade. `appear=fade|rise|pop|wipe|none` on a visual picks its entrance (a
+table draws `pop` and `wipe` as `rise`). `reveal=cue` on bullets, table, chart, compare, gallery,
+markdown and split shows each item at the cue that highlights it; a cue reveals and highlights at
+once, and there is no reveal-only cue. `animation: off` in the frontmatter or an output turns
+entrances and crossfades off as in 0.13, but `reveal=cue` still reveals, visuals shown for no time
+are not drawn and gallery pictures stay under the subtitles, so stills can differ from 0.13. This
+is not `motion=`, a character's gesture. A thumbnail from a `reveal=cue` scene may show only the
+first items; use `::thumbnail` for a fixed picture.
 Sound: background music ducked under speech, synthesized sound effects (`sfx: auto`), scene
 fades. Look: `theme: light | dark`, corner logo, `subtitleStyle` (size, position, colors, font).
 

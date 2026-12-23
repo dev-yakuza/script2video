@@ -16,7 +16,27 @@ import {
   useVideoConfig,
 } from 'remotion';
 import { useVisualArea } from './area';
+import {
+  compose,
+  fadeColor,
+  isFull,
+  itemEnter,
+  panelProgress,
+  planItem,
+  pulseScale,
+  useMotion,
+  type Motion,
+} from './motion';
 import { alpha, useTheme } from './theme';
+import {
+  CHART_GROW,
+  CHART_STEP,
+  cubicOut,
+  HL_FRAMES,
+  highlightsItem,
+  OFF_ENTER,
+  progress,
+} from '../motion-timing';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
@@ -42,6 +62,7 @@ export const TitleVisual: React.FC<{ label: string; fontFamily: string }> = ({
 }) => {
   const frame = useCurrentFrame();
   const theme = useTheme();
+  const m = useMotion();
   const { width, portrait } = useVisualArea();
   return (
     <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', padding: 80 }}>
@@ -53,7 +74,10 @@ export const TitleVisual: React.FC<{ label: string; fontFamily: string }> = ({
           color: theme.text,
           textAlign: 'center',
           wordBreak: 'keep-all',
-          opacity: interpolate(frame, [0, 12], [0, 1], clamp),
+          // full: the plan's entrance replaces the 0.13.2 fade (kept for off)
+          ...(isFull(m)
+            ? planItem(m, 0, frame)
+            : { opacity: interpolate(frame, [0, OFF_ENTER.title!], [0, 1], clamp) }),
         }}
       >
         {keepHyphenated(label)}
@@ -61,8 +85,6 @@ export const TitleVisual: React.FC<{ label: string; fontFamily: string }> = ({
     </AbsoluteFill>
   );
 };
-
-const HL_FRAMES = 8;
 
 /** 0..1 highlight of item i: fades in at its cue, fades out when a later cue moves elsewhere. */
 function highlightAmount(i: number, frame: number, cues: TimelineCue[]): number {
@@ -75,6 +97,15 @@ function highlightAmount(i: number, frame: number, cues: TimelineCue[]): number 
   return amount;
 }
 
+/** Highlight pulse of item i (bullets, markdown blocks, split text; full only, motion plan 4.4). */
+function pulseOf(m: Motion, kind: string, i: number, frame: number, cues: TimelineCue[]): number {
+  if (!isFull(m)) return 1;
+  return pulseScale(
+    frame,
+    cues.filter((c) => highlightsItem(kind, c.attrs, i)).map((c) => c.frame),
+  );
+}
+
 export const BulletsVisual: React.FC<{
   items: string[];
   cues: TimelineCue[];
@@ -82,6 +113,7 @@ export const BulletsVisual: React.FC<{
 }> = ({ items, cues, fontFamily }) => {
   const frame = useCurrentFrame();
   const theme = useTheme();
+  const m = useMotion();
   const { width, portrait, reserved } = useVisualArea();
   return (
     <AbsoluteFill
@@ -104,17 +136,21 @@ export const BulletsVisual: React.FC<{
           return (
             <div
               key={i}
-              style={{
-                fontFamily,
-                fontSize: portrait ? 52 : 56,
-                fontWeight: 600,
-                padding: '28px 40px',
-                borderRadius: 20,
-                background: interpolateColors(a, [0, 1], [theme.panel, theme.accent]),
-                color: interpolateColors(a, [0, 1], [theme.text, theme.onAccent]),
-                boxShadow: `0 4px 16px ${theme.shadow}`,
-                wordBreak: 'keep-all',
-              }}
+              style={compose(
+                {
+                  fontFamily,
+                  fontSize: portrait ? 52 : 56,
+                  fontWeight: 600,
+                  padding: '28px 40px',
+                  borderRadius: 20,
+                  background: interpolateColors(a, [0, 1], [theme.panel, theme.accent]),
+                  color: interpolateColors(a, [0, 1], [theme.text, theme.onAccent]),
+                  boxShadow: `0 4px 16px ${theme.shadow}`,
+                  wordBreak: 'keep-all',
+                },
+                planItem(m, i, frame),
+                pulseOf(m, 'bullets', i, frame, cues),
+              )}
             >
               {item}
             </div>
@@ -504,6 +540,10 @@ export const TableVisual: React.FC<{
     ? interpolate(frame, [active.frame, active.frame + HL_FRAMES], [0, 1], clamp)
     : 0;
   const cell: React.CSSProperties = { padding: `${fontSize * 0.45}px ${fontSize * 0.7}px` };
+  const m = useMotion();
+  const p = panelProgress(m, frame);
+  // header cells: row 0's progress as opacity only (motion plan 3.4)
+  const headerEnter = planItem(m, 0, frame);
   return (
     <AbsoluteFill
       style={{
@@ -517,8 +557,8 @@ export const TableVisual: React.FC<{
           width: panelWidth,
           borderRadius: 20,
           overflow: 'hidden',
-          boxShadow: `0 12px 40px ${theme.shadow}`,
-          background: theme.panel,
+          boxShadow: `0 12px 40px ${fadeColor(theme.shadow, p)}`,
+          background: fadeColor(theme.panel, p),
           fontFamily,
           fontSize,
           lineHeight: 1.35,
@@ -532,7 +572,10 @@ export const TableVisual: React.FC<{
         {header.map((h, c) => (
           <div
             key={`h${c}`}
-            style={{ ...cell, background: theme.header, color: theme.onHeader, fontWeight: 700 }}
+            style={compose(
+              { ...cell, background: theme.header, color: theme.onHeader, fontWeight: 700 },
+              headerEnter.opacity !== undefined ? { opacity: Number(headerEnter.opacity) } : {},
+            )}
           >
             {h}
           </div>
@@ -543,17 +586,24 @@ export const TableVisual: React.FC<{
           return Array.from({ length: cols }, (_, c) => (
             <div
               key={`${i}:${c}`}
-              style={{
-                ...cell,
-                background: hit
-                  ? interpolateColors(t, [0, 1], [i % 2 ? theme.panelAlt : theme.panel, theme.tint])
-                  : i % 2
-                    ? theme.panelAlt
-                    : theme.panel,
-                opacity: range ? (hit ? 1 : 1 - 0.55 * t) : 1,
-                fontWeight: hit && t > 0.5 ? 700 : 500,
-                boxShadow: hit && c === 0 ? `inset 6px 0 0 ${alpha(theme.accent, t)}` : undefined,
-              }}
+              style={compose(
+                {
+                  ...cell,
+                  background: hit
+                    ? interpolateColors(
+                        t,
+                        [0, 1],
+                        [i % 2 ? theme.panelAlt : theme.panel, theme.tint],
+                      )
+                    : i % 2
+                      ? theme.panelAlt
+                      : theme.panel,
+                  opacity: range ? (hit ? 1 : 1 - 0.55 * t) : 1,
+                  fontWeight: hit && t > 0.5 ? 700 : 500,
+                  boxShadow: hit && c === 0 ? `inset 6px 0 0 ${alpha(theme.accent, t)}` : undefined,
+                },
+                planItem(m, i, frame),
+              )}
             >
               {r[c] ?? ''}
             </div>
@@ -579,7 +629,12 @@ export const QuoteVisual: React.FC<{ items: string[]; by?: string; fontFamily: s
   const fontSize = Math.round(
     Math.max(28, Math.min(portrait ? 52 : 56, (portrait ? 3400 : 5200) / Math.sqrt(chars + 30))),
   );
-  const appear = interpolate(frame, [0, 10], [0, 1], clamp);
+  const appear = interpolate(frame, [0, OFF_ENTER.quote!], [0, 1], clamp);
+  const m = useMotion();
+  // full: the plan's entrance replaces the 0.13.2 rise (kept for off)
+  const enter: React.CSSProperties = isFull(m)
+    ? planItem(m, 0, frame)
+    : { opacity: appear, transform: `translateY(${(1 - appear) * 16}px)` };
   return (
     <AbsoluteFill
       style={{
@@ -591,8 +646,7 @@ export const QuoteVisual: React.FC<{ items: string[]; by?: string; fontFamily: s
       <div
         style={{
           width: panelWidth,
-          opacity: appear,
-          transform: `translateY(${(1 - appear) * 16}px)`,
+          ...enter,
           fontFamily,
           color: theme.text,
           borderLeft: `10px solid ${theme.accent}`,
@@ -657,6 +711,7 @@ export const CompareVisual: React.FC<{
   const theme = useTheme();
   const { width, portrait, reserved } = useVisualArea();
   const hl = highlighted(cues, frame);
+  const m = useMotion();
   const panelWidth = Math.min(portrait ? 980 : 1600, width - 64);
   const longest = Math.max(...columns.flatMap((c) => c.items.map((i) => [...i].length)), 8);
   const fontSize = Math.max(
@@ -686,16 +741,19 @@ export const CompareVisual: React.FC<{
           return (
             <div
               key={i}
-              style={{
-                flex: 1,
-                background: theme.panel,
-                borderRadius: 20,
-                overflow: 'hidden',
-                boxShadow: `0 10px 30px ${theme.shadow}`,
-                opacity: hl ? (on ? 1 : 1 - 0.5 * t) : 1,
-                transform: `scale(${on ? 1 + 0.03 * t : 1})`,
-                outline: on ? `${Math.round(5 * t)}px solid ${theme.accent}` : 'none',
-              }}
+              style={compose(
+                {
+                  flex: 1,
+                  background: theme.panel,
+                  borderRadius: 20,
+                  overflow: 'hidden',
+                  boxShadow: `0 10px 30px ${theme.shadow}`,
+                  opacity: hl ? (on ? 1 : 1 - 0.5 * t) : 1,
+                  transform: `scale(${on ? 1 + 0.03 * t : 1})`,
+                  outline: on ? `${Math.round(5 * t)}px solid ${theme.accent}` : 'none',
+                },
+                planItem(m, i, frame),
+              )}
             >
               <div
                 style={{
@@ -753,6 +811,7 @@ export const GalleryVisual: React.FC<{
   const theme = useTheme();
   const { width, height, portrait, reserved } = useVisualArea();
   const hl = highlighted(cues, frame);
+  const m = useMotion();
   const cols = portrait
     ? images.length <= 3
       ? 1
@@ -782,15 +841,18 @@ export const GalleryVisual: React.FC<{
           return (
             <div
               key={i}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 10,
-                opacity: hl ? (on ? 1 : 1 - 0.6 * t) : 1,
-                transform: `scale(${on ? 1 + 0.06 * t : 1})`,
-                zIndex: on ? 2 : 1,
-              }}
+              style={compose(
+                {
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 10,
+                  opacity: hl ? (on ? 1 : 1 - 0.6 * t) : 1,
+                  transform: `scale(${on ? 1 + 0.06 * t : 1})`,
+                  zIndex: on ? 2 : 1,
+                },
+                planItem(m, i, frame),
+              )}
             >
               <Img
                 src={staticFile(img.src)}
@@ -845,6 +907,11 @@ export const ChartVisual: React.FC<{
     panelWidth * 0.32,
     Math.max(...data.map((r) => [...(r[0] ?? '')].length)) * barH * 0.55 + 20,
   );
+  // motion plan 3.5: header, labels and bars from the plan; without one, 0.13.2 (bar i from 4i)
+  const m = useMotion();
+  const plan = m.plan;
+  const headerOpacity =
+    isFull(m) && plan?.header ? cubicOut(progress(frame, plan.header.start, plan.header.len)) : 1;
   return (
     <AbsoluteFill
       style={{
@@ -862,6 +929,7 @@ export const ChartVisual: React.FC<{
               color: theme.muted,
               marginBottom: barH * 0.4,
               marginLeft: labelW,
+              opacity: headerOpacity,
             }}
           >
             {header[1]}
@@ -871,10 +939,14 @@ export const ChartVisual: React.FC<{
           const n = i + 1;
           const hit = range !== null && n >= range[0] && n <= range[1];
           // Bars grow one after another.
-          const grow = interpolate(frame, [i * 4, i * 4 + 18], [0, 1], {
-            ...clamp,
-            easing: Easing.out(Easing.cubic),
-          });
+          const row = plan?.items[i];
+          const grow = row
+            ? cubicOut(progress(frame, row.barStart ?? row.start, row.grow ?? 0))
+            : interpolate(frame, [i * CHART_STEP, i * CHART_STEP + CHART_GROW], [0, 1], {
+                ...clamp,
+                easing: Easing.out(Easing.cubic),
+              });
+          const label = row ? cubicOut(progress(frame, row.start, row.len)) : 1;
           return (
             <div
               key={i}
@@ -894,6 +966,7 @@ export const ChartVisual: React.FC<{
                   textAlign: 'right',
                   paddingRight: 20,
                   whiteSpace: 'nowrap',
+                  opacity: label,
                 }}
               >
                 {r[0]}
@@ -907,7 +980,15 @@ export const ChartVisual: React.FC<{
                     background: hit ? theme.accent : alpha(theme.accent, 0.45),
                   }}
                 />
-                <div style={{ fontSize: barH * 0.5, fontWeight: 800, opacity: grow }}>
+                <div
+                  style={{
+                    fontSize: barH * 0.5,
+                    fontWeight: 800,
+                    opacity: grow,
+                    // full only: off keeps the 0.13.2 digits
+                    ...(isFull(m) ? { fontVariantNumeric: 'tabular-nums' as const } : {}),
+                  }}
+                >
                   {r[1]}
                   {unit}
                 </div>
@@ -1033,6 +1114,8 @@ export const MarkdownVisual: React.FC<{
   const { portrait } = area;
   const reserved = box ? true : area.reserved;
   const hl = highlighted(cues, frame);
+  const m = useMotion();
+  const p = panelProgress(m, frame);
   const panelWidth = box ? box.width : Math.min(portrait ? 960 : 1400, area.width - 80);
   const chars = md.reduce((n, b) => n + b.runs.reduce((m, r) => m + [...r.text].length, 0), 0);
   const avail = box ? box.height - 40 : area.height - (reserved ? 100 : portrait ? 480 : 300);
@@ -1054,10 +1137,10 @@ export const MarkdownVisual: React.FC<{
       <div
         style={{
           width: panelWidth,
-          background: theme.panel,
+          background: fadeColor(theme.panel, p),
           borderRadius: 24,
           padding: `${fontSize}px ${fontSize * 1.3}px`,
-          boxShadow: `0 12px 40px ${theme.shadow}`,
+          boxShadow: `0 12px 40px ${fadeColor(theme.shadow, p)}`,
           fontFamily,
           color: theme.text,
           fontSize,
@@ -1093,16 +1176,20 @@ export const MarkdownVisual: React.FC<{
           return (
             <div
               key={i}
-              style={{
-                fontSize: b.kind === 'h' ? '1.35em' : '1em',
-                fontWeight: b.kind === 'h' ? 800 : 500,
-                margin: b.kind === 'h' ? '0 0 0.45em' : '0 0 0.35em',
-                paddingLeft: b.kind === 'li' ? '1.2em' : 0,
-                position: 'relative',
-                opacity: hl ? (on ? 1 : 1 - 0.5 * t) : 1,
-                background: on ? alpha(theme.accent, 0.12 * t) : 'transparent',
-                borderRadius: 8,
-              }}
+              style={compose(
+                {
+                  fontSize: b.kind === 'h' ? '1.35em' : '1em',
+                  fontWeight: b.kind === 'h' ? 800 : 500,
+                  margin: b.kind === 'h' ? '0 0 0.45em' : '0 0 0.35em',
+                  paddingLeft: b.kind === 'li' ? '1.2em' : 0,
+                  position: 'relative',
+                  opacity: hl ? (on ? 1 : 1 - 0.5 * t) : 1,
+                  background: on ? alpha(theme.accent, 0.12 * t) : 'transparent',
+                  borderRadius: 8,
+                },
+                planItem(m, i, frame),
+                pulseOf(m, 'markdown', i, frame, cues),
+              )}
             >
               {b.kind === 'li' ? (
                 <span style={{ position: 'absolute', left: '0.3em', color: theme.accent }}>•</span>
@@ -1124,20 +1211,25 @@ export const SplitVisual: React.FC<{
   imageRight: boolean;
   fontFamily: string;
 }> = ({ image, md, cues, imageRight, fontFamily }) => {
+  const frame = useCurrentFrame();
   const theme = useTheme();
+  const m = useMotion();
   const { width, height, portrait, reserved } = useVisualArea();
   const avail = height - (reserved ? 80 : portrait ? 420 : 220);
   const w = Math.min(portrait ? 980 : 1700, width - 64);
   const picture = (
     <div
-      style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 10,
-        minWidth: 0,
-      }}
+      style={compose(
+        {
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 10,
+          minWidth: 0,
+        },
+        itemEnter(m.plan?.media, frame),
+      )}
     >
       <Img
         src={staticFile(image.src)}

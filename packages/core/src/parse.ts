@@ -18,6 +18,9 @@ import {
   type MdBlock,
   type MdRun,
   SFX,
+  APPEAR_KINDS,
+  APPEARS,
+  REVEAL_KINDS,
   type Acting,
   type Block,
   type Frontmatter,
@@ -306,6 +309,35 @@ function cueAttrsCheck(
   const dirs = ['left', 'right', 'top', 'bottom'];
   if (attrs.from !== undefined && !dirs.includes(attrs.from))
     diags.error('cue-mark', `cue from=${attrs.from} must be one of ${dirs.join(', ')}`, line);
+}
+
+/** `appear=` and `reveal=` on a visual block (motion plan 5): known values, on blocks that take them. */
+function visualAttrsCheck(
+  name: string,
+  attrs: Record<string, string>,
+  line: number | undefined,
+  diags: Diagnostics,
+): void {
+  if (attrs.appear !== undefined) {
+    if (!(APPEAR_KINDS as readonly string[]).includes(name))
+      diags.error('visual-appear', `${name} takes no appear=`, line);
+    else if (!(APPEARS as readonly string[]).includes(attrs.appear))
+      diags.error(
+        'visual-appear',
+        `${name} appear=${attrs.appear} must be one of ${APPEARS.join(', ')}`,
+        line,
+      );
+  }
+  if (attrs.reveal !== undefined) {
+    if (!(REVEAL_KINDS as readonly string[]).includes(name))
+      diags.error(
+        'visual-reveal',
+        `${name} takes no reveal= (only ${REVEAL_KINDS.join(', ')})`,
+        line,
+      );
+    else if (attrs.reveal !== 'cue' && attrs.reveal !== 'off')
+      diags.error('visual-reveal', `${name} reveal=${attrs.reveal} must be cue or off`, line);
+  }
 }
 
 function paragraphFrom(
@@ -623,6 +655,7 @@ function visualFrom(
     return null;
   }
   const attrs = attrsOf(node);
+  visualAttrsCheck(node.name, attrs, line, diags);
   if (node.type === 'leafDirective') {
     if (!VISUAL_LEAF.has(node.name)) {
       diags.error(

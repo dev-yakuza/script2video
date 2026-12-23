@@ -13,3 +13,5 @@ out/
 **/voices/*/*.f0.json
 # written by imagegen/test_character.py (S2V_WRITE_GOLDEN=1)
 imagegen/derive-golden.json
+# scripts: prettier would rewrite directive syntax (like videos/)
+packages/cli/test/fixtures/motion/

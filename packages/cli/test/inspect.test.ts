@@ -368,6 +368,34 @@ describe('inspect: hashes', { timeout: 30_000 }, () => {
     expect(t('fade')).toBe(t('none'));
   });
 
+  it('hashes appear/reveal and animation as presentation only (motion plan 4.2)', () => {
+    const LIST = '\n:::bullets\n- 하나\n- 둘\n:::\n\na: 목록입니다.\n';
+    const hs = (fmExtra: string, attrs = '') =>
+      ok(FM(fmExtra) + BODY + LIST.replace(':::bullets', `:::bullets${attrs}`), {
+        'a.png': 'A',
+      }).hashes;
+    const plain = hs('');
+    // defaults written out keep every hash
+    expect(hs('animation: full\n', '{appear=auto reveal=off}')).toEqual(plain);
+    expect(
+      hs('outputs:\n  youtube: { aspect: "16:9", animation: full }\n', '{appear=auto}'),
+    ).toEqual(plain);
+    // attributes: presentation only
+    for (const attrs of ['{appear=pop}', '{reveal=cue}']) {
+      const h2 = hs('', attrs);
+      expect([h2.content, h2.voice]).toEqual([plain.content, plain.voice]);
+      expect(h2.presentation_by_output.youtube).not.toBe(plain.presentation_by_output.youtube);
+    }
+    // animation off, from the script or from the output (the output wins)
+    const off = hs('animation: off\n');
+    expect([off.content, off.voice]).toEqual([plain.content, plain.voice]);
+    expect(off.presentation_by_output.youtube).not.toBe(plain.presentation_by_output.youtube);
+    expect(hs('outputs:\n  youtube: { aspect: "16:9", animation: off }\n')).toEqual(off);
+    expect(
+      hs('animation: off\noutputs:\n  youtube: { aspect: "16:9", animation: full }\n'),
+    ).toEqual(plain);
+  });
+
   it('treats bgm and logo written as a path like the object form', () => {
     const files = { 'a.png': 'A', 'm.mp3': 'M', 'l.png': 'L' };
     const short = ok(FM('bgm: m.mp3\nlogo: l.png\n') + BODY, files).hashes;

@@ -13,7 +13,9 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { Timeline } from '@script2video/core';
 import {
+  planScene,
   renderStills,
+  type Animation,
   type RenderOptions,
   type SceneStills,
   type StillRequest,
@@ -22,12 +24,48 @@ import {
 const run = promisify(execFile);
 const CUE_SETTLE_FRAMES = 20; // zoom (12) + mark fade (6) + margin
 
-export function snapshotFrames(timeline: Timeline): { sceneId: string; frame: number }[] {
-  return timeline.scenes.map((s) => ({
-    sceneId: s.id,
-    frame:
-      s.cues.length > 0 ? s.cues[0]!.frame + CUE_SETTLE_FRAMES : Math.floor(s.durationFrames / 2),
-  }));
+/**
+ * The tile frame of each scene (motion plan 4.5): shortly after its earliest cue, once the items
+ * that cue reveals and its visual's entrance have settled, inside that visual's segment; without
+ * a cue (or one no visual shows), the middle, once entered. Scenes without visuals: as before.
+ */
+export function snapshotFrames(
+  timeline: Timeline,
+  animation: Animation = 'full',
+): { sceneId: string; frame: number }[] {
+  return timeline.scenes.map((s) => {
+    const middle = Math.floor(s.durationFrames / 2);
+    const legacy =
+      s.cues.length > 0 ? Math.min(...s.cues.map((c) => c.frame)) + CUE_SETTLE_FRAMES : middle;
+    const planned = planScene(s, animation);
+    const drawnAt = (frame: number) =>
+      planned.segments.findIndex(
+        (g, i) => g.drawn && planned.plans[i] && frame >= g.from && frame < g.to,
+      );
+    if (!planned.segments.some((g) => g.drawn)) return { sceneId: s.id, frame: legacy };
+    // the earliest cue; the first of equal frames
+    let first = -1;
+    s.cues.forEach((c, k) => {
+      if (first < 0 || c.frame < s.cues[first]!.frame) first = k;
+    });
+    const owner = first >= 0 ? planned.cueOwners[first] : null;
+    const gi = owner ? owner.segment : drawnAt(middle);
+    if (gi < 0) return { sceneId: s.id, frame: legacy };
+    const g = planned.segments[gi]!;
+    const plan = planned.plans[gi]!;
+    // the visual's entrance: with animation only (off keeps 0.13.2's tile, like the stills)
+    const entered = animation === 'full' ? g.from + plan.enterEnd + 2 : -Infinity;
+    let frame: number;
+    if (owner) {
+      const c = s.cues[first]!;
+      const reveal = plan.revealEnds.find((e) => e.cueIndex === owner.index);
+      const rEnd = g.from + (reveal?.frame ?? c.frame - g.from);
+      frame = Math.max(c.frame + Math.max(CUE_SETTLE_FRAMES, rEnd - c.frame + 2), entered);
+    } else frame = Math.max(middle, entered);
+    const hi = Math.min(g.to, s.durationFrames) - 1;
+    // never before frame 0 (a segment may start before it, motion plan 3.0)
+    return { sceneId: s.id, frame: Math.max(0, g.from, Math.min(frame, hi)) };
+  });
 }
 
 /** What `--frames` writes beside the stills (S6 plan 2.3). */
@@ -119,7 +157,7 @@ export async function snapshot(opts: RenderOptions, to: SnapshotTargets): Promis
   const tmpFrames = framesTmp(to);
   const dir = join(opts.workDir, 'snapshot');
   mkdirSync(dir, { recursive: true });
-  const tiles = snapshotFrames(opts.timeline).map((f, i) => ({
+  const tiles = snapshotFrames(opts.timeline, opts.animation).map((f, i) => ({
     ...f,
     path: join(dir, `${String(i).padStart(2, '0')}.png`),
   }));

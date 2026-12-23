@@ -85,6 +85,8 @@ export type SceneProps = {
   output: string;
   /** A single still (snapshot, thumbnail): no blinks, nods or breathing. */
   still: boolean;
+  /** Entrances, crossfades and pulses (motion plan); `off` draws as 0.13.2. */
+  animation: 'full' | 'off';
 };
 
 export const dims = (aspect: Aspect): { width: number; height: number } =>

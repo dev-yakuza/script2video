@@ -424,6 +424,39 @@ describe('chunkKey', () => {
     expect(key(false)).not.toBe(key(true));
     expect(key(true, 'shorts')).not.toBe(key(true));
   });
+
+  it('changes with animation; none given is full (motion plan 4.2)', async () => {
+    const { chunkKey } = await import('../src/index.js');
+    const scene = {
+      id: 'one',
+      title: '',
+      startFrame: 0,
+      durationFrames: 30,
+      visuals: [],
+      audio: [],
+      cues: [],
+      subtitles: [],
+      reactions: [],
+      motions: [],
+      framing: {},
+    };
+    const key = (animation?: 'full' | 'off') =>
+      chunkKey(
+        scene,
+        {
+          timeline: { fps: 30, lang: 'ko', output: 'youtube', totalFrames: 30, scenes: [scene] },
+          aspect: '16:9',
+          assetsRoot: '.',
+          fontsDir: '.',
+          workDir: '.',
+          ...(animation ? { animation } : {}),
+        },
+        {},
+        null,
+      );
+    expect(key()).toBe(key('full'));
+    expect(key('off')).not.toBe(key('full'));
+  });
 });
 
 describe('looks (acting stage 5b)', () => {

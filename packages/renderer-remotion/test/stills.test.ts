@@ -211,3 +211,113 @@ describe('stillPoints', () => {
     expect(p.points.at(-1)!.reasons).toEqual(['cue:"c29"']);
   });
 });
+
+describe('stillPoints: entrances (motion plan 4.5)', () => {
+  const V = (type: string, attrs: Record<string, string> = {}, extra: Partial<Visual> = {}) =>
+    ({ kind: 'visual', line: 1, type, attrs, ...extra }) as Visual;
+  const bullets = (n: number, attrs: Record<string, string> = {}) =>
+    V('bullets', attrs, { items: Array.from({ length: n }, (_, i) => `b${i}`) });
+  const frames = (p: ReturnType<typeof points>) => p.points.map((x) => [x.frame, x.reasons]);
+
+  it('waits for a staggered entrance (full), not for off', () => {
+    // 6 bullets: step 4, enterEnd 5·4 + 12 = 32 → 34
+    const sc = scene({
+      visuals: [
+        { startFrame: 0, visual: V('title', {}, { label: 'a' }) },
+        { startFrame: 100, visual: bullets(6) },
+      ],
+    });
+    expect(frames(points(sc))).toEqual([
+      [20, ['start']],
+      [134, ['visual:bullets']],
+    ]);
+    expect(frames(points(sc, { animation: 'off' }))).toEqual([
+      [20, ['start']],
+      [120, ['visual:bullets']],
+    ]);
+  });
+
+  it('a cue early in a staggered entrance waits for it (full only)', () => {
+    const sc = scene({
+      visuals: [
+        { startFrame: 0, visual: V('title', {}, { label: 'a' }) },
+        { startFrame: 100, visual: bullets(6) },
+      ],
+      cues: [{ frame: 102, phrase: 'x', attrs: {} }],
+    });
+    // visual point 134, cue point max(122, 134) = 134: one still with both reasons
+    expect(frames(points(sc))).toEqual([
+      [20, ['start']],
+      [134, ['visual:bullets', 'cue:"x"']],
+    ]);
+    expect(frames(points(sc, { animation: 'off' }))).toEqual([
+      [20, ['start']],
+      [122, ['visual:bullets', 'cue:"x"']],
+    ]);
+  });
+
+  it('a highlight before its stagger turn shortens the wait', () => {
+    // 6 bullets, item 5 lit at +3: items 0–4 end at 4·4 + 12 = 28 → 30
+    const sc = scene({
+      visuals: [
+        { startFrame: 0, visual: V('title', {}, { label: 'a' }) },
+        { startFrame: 100, visual: bullets(6) },
+      ],
+      cues: [{ frame: 103, phrase: 'h', attrs: { highlight: '5' } }],
+    });
+    expect(frames(points(sc))).toEqual([
+      [20, ['start']],
+      [130, ['visual:bullets', 'cue:"h"']],
+    ]);
+  });
+
+  it('a chart reveal waits for its bar (off: grow 18 from the cue)', () => {
+    const sc = scene({
+      visuals: [{ startFrame: 0, visual: { ...chart(3), attrs: { reveal: 'cue' } } as Visual }],
+      cues: [{ frame: 200, phrase: 'r', attrs: { row: '3' } }],
+    });
+    // revealed bar grows 18 → 218; + 2 = 220 = SETTLE after the cue
+    expect(frames(points(sc, { animation: 'off' }))).toEqual([
+      [20, ['start']],
+      [220, ['cue:"r"']],
+    ]);
+    expect(frames(points(sc))).toEqual([
+      [20, ['start']],
+      [220, ['cue:"r"']],
+    ]);
+  });
+
+  it('takes no point for a segment that is not drawn; the first drawn one is the start', () => {
+    const sc = scene({
+      visuals: [
+        { startFrame: 0, visual: V('title', {}, { label: 'a' }) },
+        { startFrame: 100, visual: V('quote', {}, { items: ['q'] }) },
+        { startFrame: 100, visual: V('code', {}, { body: 'x' }) },
+      ],
+    });
+    expect(frames(points(sc))).toEqual([
+      [20, ['start']],
+      [120, ['visual:code']],
+    ]);
+    // segment 0 not drawn (a negative start after it)
+    const neg = scene({
+      visuals: [
+        { startFrame: 0, visual: V('title', {}, { label: 'a' }) },
+        { startFrame: -10, visual: V('code', {}, { body: 'x' }) },
+      ],
+    });
+    expect(frames(points(neg))).toEqual([[10, ['start']]]);
+  });
+
+  it('a cue no drawn visual holds takes no still', () => {
+    const sc = scene({
+      visuals: [
+        { startFrame: 0, visual: V('title', {}, { label: 'a' }) },
+        { startFrame: -30, visual: V('code', {}, { body: 'x' }) },
+      ],
+      cues: [{ frame: -40, phrase: 'early', attrs: {} }],
+    });
+    // drawn: code [-30, 600) only; the cue before it is in no visual's cues
+    expect(frames(points(sc))).toEqual([[0, ['start']]]);
+  });
+});

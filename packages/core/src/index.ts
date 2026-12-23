@@ -171,7 +171,14 @@ export {
   type Engine,
 } from './acting.js';
 export { lintActing, sidesOf } from './lint-acting.js';
-export { characterModeFor, lintVisuals, sceneHasVisual } from './lint-visual.js';
+export {
+  characterModeFor,
+  lintReveals,
+  lintVisuals,
+  sceneHasVisual,
+  visualCues,
+} from './lint-visual.js';
+export { highlightsItem, itemCount, lineRange, revealTarget } from './reveal.js';
 export {
   FACE_HOLD_S,
   FADE_S,

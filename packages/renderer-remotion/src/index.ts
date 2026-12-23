@@ -18,6 +18,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { prepareFonts, preparePublicDir, sceneFaces } from './prepare.js';
+import type { SceneProps } from './remotion/types.js';
+
 import { stillPoints, type SceneStills } from './stills.js';
 import {
   assignSides,
@@ -26,6 +28,13 @@ import {
   type Side,
   type StageSwitch,
 } from './shared.js';
+
+/**
+ * What the scene composition is given, checked against its props so a field left out (like
+ * `animation`) fails here. `cast` is the prepared cast, whose character files the bundle reads
+ * through its own looser type.
+ */
+type SceneInput = Omit<SceneProps, 'cast'> & { cast: unknown };
 
 export {
   CHARACTER_YAML,
@@ -68,6 +77,17 @@ export {
   stagePlan,
   type DialogueShape,
 } from './shared.js';
+export {
+  cuesIn,
+  planScene,
+  planVisual,
+  segmentsOf,
+  type Animation,
+  type Crossfade,
+  type ScenePlan,
+  type Segment,
+  type VisualPlan,
+} from './motion-timing.js';
 export { chunkKey };
 export { referencedImages, usedFaces, VIDEO_EXT } from './prepare.js';
 
@@ -100,6 +120,11 @@ export interface RenderOptions {
   transition?: 'none' | 'fade';
   /** Idle motion (acting stage 5a): breathing, blinks, listener nods. Default on. */
   idle?: boolean;
+  /**
+   * Entrances, crossfades and pulses (motion plan, core `effectiveAnimation`). Default full; `off`
+   * draws as 0.13.2. The one place the renderer defaults it.
+   */
+  animation?: 'full' | 'off';
   theme?: { base: 'light' | 'dark'; background?: string; text?: string; accent?: string };
   /** Corner logo; `src` relative to `assetsRoot`. */
   logo?: {
@@ -170,12 +195,16 @@ const CONCAT_ARGS = [
   '15360',
 ];
 
-/** Hash of the composition source: any change to the visual code invalidates cached chunks. */
-export function rendererSourceHash(): string {
-  const dir = join(PACKAGE_ROOT, 'src', 'remotion');
+/**
+ * Hash of the composition source: any change to the visual code invalidates cached chunks. The
+ * bundle also imports `shared.ts` and `motion-timing.ts` from outside `src/remotion`.
+ */
+export function rendererSourceHash(root = PACKAGE_ROOT): string {
+  const dir = join(root, 'src', 'remotion');
   const h = createHash('sha256');
   for (const f of readdirSync(dir).sort()) h.update(f).update(readFileSync(join(dir, f)));
-  h.update(readFileSync(join(PACKAGE_ROOT, 'src', 'shared.ts')));
+  h.update(readFileSync(join(root, 'src', 'shared.ts')));
+  h.update('motion-timing.ts').update(readFileSync(join(root, 'src', 'motion-timing.ts')));
   return h.digest('hex').slice(0, 16);
 }
 
@@ -264,6 +293,7 @@ function chunkKey(
         subtitleStyle: opts.subtitleStyle ?? null,
         transition: opts.transition ?? 'none',
         idle: opts.idle ?? true,
+        animation: opts.animation ?? 'full',
         output: opts.timeline.output,
         theme: opts.theme ?? null,
         logo: opts.logo ?? null,
@@ -341,9 +371,10 @@ export async function renderScenes(opts: RenderOptions): Promise<RenderedChunk[]
       idle: opts.idle ?? true,
       output: opts.timeline.output,
       still: false,
+      animation: opts.animation ?? 'full',
       ...(opts.theme ? { theme: opts.theme } : {}),
       ...(logo ? { logo } : {}),
-    };
+    } satisfies SceneInput;
     const composition = await selectComposition({
       serveUrl,
       id: 'S2VScene',
@@ -413,9 +444,12 @@ export async function renderStills(
   const { publicDir, imageSizes, assetPaths, cast, subtitleStyle, logo } = preparePublicDir(opts);
   const stage = stages(opts);
   const transition = opts.transition ?? 'none';
+  const animation = opts.animation ?? 'full';
   const requests =
     typeof plan === 'function'
-      ? plan({ points: () => stillPoints(opts.timeline.scenes, { cast, stage, transition }) })
+      ? plan({
+          points: () => stillPoints(opts.timeline.scenes, { cast, stage, transition, animation }),
+        })
       : plan;
   if (requests.length === 0) return requests;
   const serveUrl = await bundle({
@@ -452,9 +486,10 @@ export async function renderStills(
           idle: opts.idle ?? true,
           output: opts.timeline.output,
           still: true,
+          animation,
           ...(opts.theme ? { theme: opts.theme } : {}),
           ...(logo ? { logo } : {}),
-        };
+        } satisfies SceneInput;
         props.set(scene.id, inputProps);
         compositions.set(
           scene.id,

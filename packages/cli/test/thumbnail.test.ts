@@ -68,6 +68,29 @@ describe('thumbnailTarget', () => {
     });
   });
 
+  it('characters with several visuals: the middle, after that visual has entered', () => {
+    // middle 300 is in the bullets [295, 600): 6 items enter by 295 + 32 + 2 = 329
+    const t = timeline(
+      scene('a', 600, [
+        [0, v('title', { label: 'a' })],
+        [295, v('bullets', { items: ['1', '2', '3', '4', '5', '6'] })],
+      ]),
+    );
+    expect(thumbnailTarget(t, true)).toEqual({ sceneId: 'a', frame: 329 });
+    expect(thumbnailTarget(t, true, 'none', 'off')).toEqual({ sceneId: 'a', frame: 300 });
+  });
+
+  it('a visual that is never drawn is not a candidate', () => {
+    // the image [0, 0) is not drawn: the title [0, 600) is
+    const t = timeline(
+      scene('a', 600, [
+        [0, v('image', { attrs: { src: 'a.png' } })],
+        [0, v('title', { label: 'b' })],
+      ]),
+    );
+    expect(thumbnailTarget(t, false)).toEqual({ sceneId: 'a', frame: 300 });
+  });
+
   it('nothing anywhere: scene 0 middle', () => {
     expect(thumbnailTarget(timeline(scene('a', 500), scene('b', 300)), false)).toEqual({
       sceneId: 'a',
@@ -76,7 +99,8 @@ describe('thumbnailTarget', () => {
   });
 
   it('keeps out of the fades only with fade transitions', () => {
-    // first visual's span [0, 10): middle 5, inside the fade-in
+    // first visual's span [0, 10): middle 5, inside the fade-in; without fades it waits for the
+    // title's entrance (compressed to 5 frames: 5 + 2)
     const t = timeline(
       scene('a', 600, [
         [0, v('title', { label: 'a' })],
@@ -84,8 +108,11 @@ describe('thumbnailTarget', () => {
       ]),
     );
     expect(thumbnailTarget(t, false, 'fade')).toEqual({ sceneId: 'a', frame: 9 });
-    expect(thumbnailTarget(t, false, 'none')).toEqual({ sceneId: 'a', frame: 5 });
-    // last visual near the end: clamped to dur − 1 − FADE_FRAMES
+    expect(thumbnailTarget(t, false, 'none')).toEqual({ sceneId: 'a', frame: 7 });
+    // off keeps 0.13.2's 12-frame title fade: the latest frame of the span, past most of it
+    expect(thumbnailTarget(t, false, 'none', 'off')).toEqual({ sceneId: 'a', frame: 9 });
+    // last visual near the end: clamped to dur − 1 − FADE_FRAMES; without fades, after its
+    // entrance (8 frames compressed: 585 + 8 + 2) and the crossfade (593)
     const end = timeline(
       scene('a', 600, [
         [0, v('title')],
@@ -93,7 +120,9 @@ describe('thumbnailTarget', () => {
       ]),
     );
     expect(thumbnailTarget(end, false, 'fade')).toEqual({ sceneId: 'a', frame: 590 });
-    expect(thumbnailTarget(end, false, 'none')).toEqual({ sceneId: 'a', frame: 592 });
+    expect(thumbnailTarget(end, false, 'none')).toEqual({ sceneId: 'a', frame: 595 });
+    // off: no crossfade, the title fade (12) + 2
+    expect(thumbnailTarget(end, false, 'none', 'off')).toEqual({ sceneId: 'a', frame: 599 });
   });
 
   it('a span too short to clear the fades keeps its middle', () => {
@@ -136,6 +165,28 @@ ${body}`).script!;
     const [o, requests] = stills.calls[0] as [{ timeline: Timeline }, { sceneId: string }[]];
     expect(requests).toMatchObject([{ sceneId: 'img', frame: 300 }]);
     expect(o.timeline.scenes.map((sc) => sc.subtitles.length)).toEqual([1, 0]);
+  });
+
+  it('picks and renders with the animation it is given', async () => {
+    // title [0, 10) then another: off waits past the 12-frame fade (9), full for the rise (7)
+    const t = timeline(
+      scene('a', 600, [
+        [0, v('title', { label: 'a' })],
+        [10, v('title', { label: 'b' })],
+      ]),
+    );
+    const s = script('# a {#a}\n\n::title[a]\n\n안녕.\n');
+    for (const [animation, frame] of [
+      ['off', 9],
+      ['full', 7],
+    ] as const) {
+      stills.calls.length = 0;
+      const o = { ...opts(t), animation };
+      await expect(writeThumbnail(s, '.', o, join(o.workDir, 'x.png'))).rejects.toThrow('rendered');
+      const [given, requests] = stills.calls[0] as [{ animation?: string }, { frame: number }[]];
+      expect(given.animation).toBe(animation);
+      expect(requests).toMatchObject([{ sceneId: 'a', frame }]);
+    }
   });
 
   it('an explicit ::thumbnail is used as it is', async () => {

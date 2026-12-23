@@ -4,7 +4,13 @@ import { execFile } from 'node:child_process';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { FADE_FRAMES, renderStills, type RenderOptions } from '@script2video/renderer-remotion';
+import {
+  FADE_FRAMES,
+  planScene,
+  renderStills,
+  type Animation,
+  type RenderOptions,
+} from '@script2video/renderer-remotion';
 import {
   chapters,
   chaptersText,
@@ -64,31 +70,41 @@ const run = promisify(execFile);
  * shows a visual, in the middle of that visual's span (the scene's middle with characters, who
  * are on screen throughout). Kept out of fades like `snapshot`'s stills; scene 0's middle when no
  * scene shows anything. Each visual's span is judged on its own, so a scene the `no-visual` lint
- * flags for an empty first `::title` can still give its later image.
+ * flags for an empty first `::title` can still give its later image. Only drawn spans count, and
+ * the still prefers a frame after the span's entrance and the previous visual's crossfade
+ * (motion plan 4.5); the fades still win.
  */
 export function thumbnailTarget(
   timeline: Timeline,
   characterMode: boolean,
   transition: 'none' | 'fade' = 'none',
+  animation: Animation = 'full',
 ): { sceneId: string; frame: number } {
   for (const scene of timeline.scenes) {
     const dur = scene.durationFrames;
-    // Visual i shows from its start (the first from frame 0) until the next one starts.
-    const spans = scene.visuals.map((v, i) => ({
-      v: v.visual,
-      from: i === 0 ? 0 : v.startFrame,
-      to: scene.visuals[i + 1]?.startFrame ?? dur,
-    }));
+    const planned = planScene(scene, animation);
+    const drawn = planned.segments.flatMap((s, i) =>
+      s.drawn && planned.plans[i] ? [{ ...s, i, plan: planned.plans[i]! }] : [],
+    );
     const span = characterMode
-      ? { from: 0, to: dur }
-      : spans.find((s) => sceneHasVisual([s.v], false));
-    if (!span) continue;
-    const mid = Math.floor((span.from + span.to) / 2);
+      ? (drawn.find((s) => Math.floor(dur / 2) >= s.from && Math.floor(dur / 2) < s.to) ?? null)
+      : drawn.find((s) => sceneHasVisual([s.visual], false));
+    if (!characterMode && !span) continue;
+    const from = span ? span.from : 0;
+    const to = span ? span.to : dur;
+    const mid = characterMode ? Math.floor(dur / 2) : Math.floor((from + to) / 2);
     const fade = transition === 'fade' ? FADE_FRAMES : 0;
-    const lo = Math.max(span.from, fade);
-    const hi = Math.min(span.to - 1, dur - 1 - fade);
+    const lo = Math.max(from, fade, 0);
+    const hi = Math.min(to - 1, dur - 1 - fade);
+    // after the previous visual has left (crossfade) and this one has entered
+    const k = span ? drawn.indexOf(span) : -1;
+    const prevEnd = k > 0 ? planned.crossfades[drawn[k - 1]!.i]!.extendTo : from;
+    const pref = Math.max(mid, prevEnd, span ? from + span.plan.enterEnd + 2 : 0);
     // a span too short to clear the fades keeps its middle
-    return { sceneId: scene.id, frame: lo <= hi ? Math.min(hi, Math.max(lo, mid)) : mid };
+    return {
+      sceneId: scene.id,
+      frame: lo <= hi ? Math.min(hi, Math.max(lo, pref)) : Math.max(0, mid),
+    };
   }
   const first = timeline.scenes[0]!;
   return { sceneId: first.id, frame: Math.floor(first.durationFrames / 2) };
@@ -123,6 +139,7 @@ export async function writeThumbnail(
     opts.timeline,
     characterModeFor(script, opts.timeline.output),
     opts.transition,
+    opts.animation,
   );
   const dir = join(opts.workDir, 'thumbnail');
   mkdirSync(dir, { recursive: true });

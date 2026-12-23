@@ -45,20 +45,32 @@ export const DIRECTIVES: Record<
   KnownDirective,
   { placement: Placement; attrs: Record<string, Kind> | 'cast' | 'output' }
 > = {
-  title: { placement: 'leaf', attrs: {} },
-  image: { placement: 'leaf', attrs: { src: 'asset', kenburns: 'presentation' } },
-  video: { placement: 'leaf', attrs: { src: 'asset', start: 'presentation' } },
+  title: { placement: 'leaf', attrs: { appear: 'presentation' } },
+  image: {
+    placement: 'leaf',
+    attrs: { src: 'asset', kenburns: 'presentation', appear: 'presentation' },
+  },
+  video: {
+    placement: 'leaf',
+    attrs: { src: 'asset', start: 'presentation', appear: 'presentation' },
+  },
   thumbnail: { placement: 'leaf', attrs: { src: 'asset' } },
-  bullets: { placement: 'container', attrs: {} },
-  code: { placement: 'container', attrs: { lang: 'presentation' } },
-  markdown: { placement: 'container', attrs: {} },
-  split: { placement: 'container', attrs: { side: 'presentation' } },
-  table: { placement: 'container', attrs: {} },
-  chart: { placement: 'container', attrs: { unit: 'text' } },
-  diagram: { placement: 'container', attrs: {} },
-  quote: { placement: 'container', attrs: { by: 'text' } },
-  compare: { placement: 'container', attrs: {} },
-  gallery: { placement: 'container', attrs: {} },
+  bullets: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
+  code: { placement: 'container', attrs: { lang: 'presentation', appear: 'presentation' } },
+  markdown: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
+  split: {
+    placement: 'container',
+    attrs: { side: 'presentation', appear: 'presentation', reveal: 'presentation' },
+  },
+  table: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
+  chart: {
+    placement: 'container',
+    attrs: { unit: 'text', appear: 'presentation', reveal: 'presentation' },
+  },
+  diagram: { placement: 'container', attrs: { appear: 'presentation' } },
+  quote: { placement: 'container', attrs: { by: 'text', appear: 'presentation' } },
+  compare: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
+  gallery: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
   cue: {
     placement: 'inline',
     attrs: {
@@ -128,6 +140,7 @@ export const FRONTMATTER: Record<string, Kind> = {
   'outputs.*.maxDuration': 'structure',
   'outputs.*.subtitles': 'presentation',
   'outputs.*.transition': 'presentation',
+  'outputs.*.animation': 'presentation',
   'outputs.*.shot': 'presentation',
   'outputs.*.rhythm': 'presentation',
   'outputs.*.subtitleStyle.size': 'presentation',
@@ -168,6 +181,7 @@ export const FRONTMATTER: Record<string, Kind> = {
   'logo.opacity': 'presentation',
   sfx: 'presentation',
   transition: 'presentation',
+  animation: 'presentation',
   translationOf: 'structure',
   allowDrift: 'structure',
   'acting.emotions.*.voice': 'voice',
@@ -678,6 +692,9 @@ export function presentationAttrs(
   }
   if (name === 'video' && out.start === 0) delete out.start;
   if (name === 'split' && out.side !== 'right') delete out.side;
+  // motion plan 4.2: the defaults equal leaving them out
+  if (out.appear === 'auto') delete out.appear;
+  if (out.reveal === 'off') delete out.reveal;
   return out;
 }
 
@@ -709,6 +726,7 @@ export function schemaDefaults(): {
       theme: top.theme,
       sfx: top.sfx,
       transition: top.transition,
+      animation: 'full',
       idle: true,
       rhythm: { ...RHYTHM },
     },

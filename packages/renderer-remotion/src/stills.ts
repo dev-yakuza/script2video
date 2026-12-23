@@ -19,6 +19,7 @@ import {
   type Side,
   type StageSwitch,
 } from './shared.js';
+import { planScene, type Animation } from './motion-timing.js';
 
 /** Frames after a change before it is taken: a zoom (12) and a mark fade (6) with margin. */
 export const SETTLE = 20;
@@ -52,27 +53,24 @@ export interface StillPointOptions {
   /** Who stands where, per scene id (empty unless characters are drawn). */
   stage: Record<string, Record<Side, StageSwitch[]>>;
   transition: string;
-}
-
-/** Frames until a chart's last bar has grown (bar i grows over [4i, 4i + 18]). */
-function settleOf(visual: TimelineScene['visuals'][number]['visual']): number {
-  if (visual.type === 'chart') {
-    const data = Math.max(0, ((visual as { rows?: string[][] }).rows ?? []).length - 1);
-    return Math.max(SETTLE, (data - 1) * 4 + 18 + 2);
-  }
-  return SETTLE;
+  /** Entrances (motion plan 4.5): a still waits until what it shows has entered. Default full. */
+  animation?: Animation;
 }
 
 export function stillPoints(scenes: TimelineScene[], opts: StillPointOptions): SceneStills[] {
   return scenes.map((scene) => {
     const dur = scene.durationFrames;
     const last = Math.max(0, dur - 1 - (opts.transition === 'fade' ? FADE_FRAMES : 0));
-    // Visual i shows from its start (the first from frame 0) until the next one starts.
-    const segments = scene.visuals.map((v, i) => ({
-      v,
-      from: i === 0 ? 0 : v.startFrame,
-      to: scene.visuals[i + 1]?.startFrame ?? dur,
-    }));
+    // The drawn segments (motion plan 3.0) with their plans: a visual or a cue is taken once
+    // what it shows has entered (its entrance, the items its cue reveals).
+    const animation = opts.animation ?? 'full';
+    const planned = planScene(scene, animation);
+    const segments = planned.segments.flatMap((s, i) => {
+      const plan = planned.plans[i];
+      return s.drawn && plan ? [{ ...s, i, plan }] : [];
+    });
+    const settled = (s: (typeof segments)[number]) =>
+      s.from + Math.max(SETTLE, s.plan.enterEnd + 2);
     const segmentOf = (frame: number) =>
       Math.max(
         0,
@@ -95,14 +93,27 @@ export function stillPoints(scenes: TimelineScene[], opts: StillPointOptions): S
     if (segments.length === 0) add(at(0, SETTLE), 'start');
     segments.forEach((s, i) =>
       i === 0
-        ? add(at(0, Math.max(SETTLE, settleOf(s.v.visual)), s.to), 'start')
-        : add(at(s.from, s.from + settleOf(s.v.visual), s.to, SHOWS), `visual:${s.v.visual.type}`),
+        ? add(at(Math.max(0, s.from), settled(s), s.to), 'start')
+        : add(at(s.from, settled(s), s.to, SHOWS), `visual:${s.visual.type}`),
     );
-    for (const c of scene.cues)
-      add(
-        at(c.frame, c.frame + SETTLE, segments[segmentOf(c.frame)]?.to ?? dur, SHOWS),
-        `cue:"${c.phrase}"`,
+    scene.cues.forEach((c, k) => {
+      const owner = planned.cueOwners[k];
+      const g = owner ? segments.find((s) => s.i === owner.segment) : undefined;
+      if (!g || !owner) {
+        // no visuals at all: as before; a cue no drawn visual holds shows nothing: no still
+        if (segments.length === 0)
+          add(at(c.frame, c.frame + SETTLE, dur, SHOWS), `cue:"${c.phrase}"`);
+        return;
+      }
+      // the items this cue reveals have entered; with animation, the first entrance too
+      const reveal = g.plan.revealEnds.find((e) => e.cueIndex === owner.index);
+      const rEnd = g.from + (reveal?.frame ?? c.frame - g.from);
+      const frame = Math.max(
+        c.frame + Math.max(SETTLE, rEnd - c.frame + 2),
+        animation === 'full' ? g.from + g.plan.enterEnd + 2 : -Infinity,
       );
+      add(at(c.frame, frame, g.to, SHOWS), `cue:"${c.phrase}"`);
+    });
 
     const sides = opts.stage[scene.id];
     if (sides) {

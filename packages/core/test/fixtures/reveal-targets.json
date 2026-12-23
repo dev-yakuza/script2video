@@ -1,0 +1,269 @@
+{
+  "$comment": "Motion plan 5: revealTarget / highlightsItem cases, read by core and renderer tests (parity). target: 0-based item revealed up to, or null. lit: the items 0..4 a cue highlights. highlight follows Number(): integer >= 0 (so '+1', ' 1', '1e0', '0x1' are 1; '-1' is nothing).",
+  "cases": [
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "2"
+      },
+      "target": 2,
+      "lit": [2]
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "0"
+      },
+      "target": 0,
+      "lit": [0]
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "1.0"
+      },
+      "target": 1,
+      "lit": [1]
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "01"
+      },
+      "target": 1,
+      "lit": [1]
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": ""
+      },
+      "target": 0,
+      "lit": [0]
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "1.5"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "x"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "-1"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "9"
+      },
+      "target": 9,
+      "lit": []
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "row": "2"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "markdown",
+      "attrs": {
+        "highlight": "3"
+      },
+      "target": 3,
+      "lit": [3]
+    },
+    {
+      "kind": "split",
+      "attrs": {
+        "highlight": "1"
+      },
+      "target": 1,
+      "lit": [1]
+    },
+    {
+      "kind": "compare",
+      "attrs": {
+        "highlight": "1"
+      },
+      "target": 1,
+      "lit": [1]
+    },
+    {
+      "kind": "gallery",
+      "attrs": {
+        "highlight": "4"
+      },
+      "target": 4,
+      "lit": [4]
+    },
+    {
+      "kind": "gallery",
+      "attrs": {
+        "x": "0.5"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "table",
+      "attrs": {
+        "row": "2"
+      },
+      "target": 1,
+      "lit": [1]
+    },
+    {
+      "kind": "table",
+      "attrs": {
+        "row": "2-3"
+      },
+      "target": 2,
+      "lit": [1, 2]
+    },
+    {
+      "kind": "table",
+      "attrs": {
+        "row": "3-2"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "table",
+      "attrs": {
+        "row": "0"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "table",
+      "attrs": {
+        "row": "0-1"
+      },
+      "target": 0,
+      "lit": [0]
+    },
+    {
+      "kind": "table",
+      "attrs": {
+        "row": "1.0"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "table",
+      "attrs": {
+        "row": " 2"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "table",
+      "attrs": {
+        "highlight": "1"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "chart",
+      "attrs": {
+        "row": "1"
+      },
+      "target": 0,
+      "lit": [0]
+    },
+    {
+      "kind": "chart",
+      "attrs": {
+        "row": "4-9"
+      },
+      "target": 8,
+      "lit": [3, 4]
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "+1"
+      },
+      "target": 1,
+      "lit": [1]
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": " 1"
+      },
+      "target": 1,
+      "lit": [1]
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "1e0"
+      },
+      "target": 1,
+      "lit": [1]
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "0x1"
+      },
+      "target": 1,
+      "lit": [1]
+    },
+    {
+      "kind": "bullets",
+      "attrs": {
+        "highlight": "-0"
+      },
+      "target": 0,
+      "lit": [0]
+    },
+    {
+      "kind": "table",
+      "attrs": {
+        "row": "02-03"
+      },
+      "target": 2,
+      "lit": [1, 2]
+    },
+    {
+      "kind": "table",
+      "attrs": {
+        "row": "2-"
+      },
+      "target": null,
+      "lit": []
+    },
+    {
+      "kind": "chart",
+      "attrs": {
+        "row": "-2"
+      },
+      "target": null,
+      "lit": []
+    }
+  ]
+}

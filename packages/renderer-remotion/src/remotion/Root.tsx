@@ -1,4 +1,4 @@
-import type { TimelineCue, TimelineSubtitle } from '@script2video/core';
+import type { TimelineSubtitle } from '@script2video/core';
 import type React from 'react';
 import {
   AbsoluteFill,
@@ -23,6 +23,8 @@ import {
 } from '../shared';
 import { CastStrip, CharacterStage } from './Dialogue';
 import { ImageVisual } from './ImageVisual';
+import { compose, itemEnter, MotionContext } from './motion';
+import { planScene, type ItemPlan } from '../motion-timing';
 import { measureSubtitles, type ProbeItem, type ProbeResult } from './probe';
 import { ThemeContext, resolveTheme, useTheme } from './theme';
 import { dims, type SceneProps } from './types';
@@ -85,6 +87,34 @@ const Logo: React.FC<NonNullable<SceneProps['logo']>> = ({ src, position, size, 
   );
 };
 
+/** Visuals whose one entrance Root draws on the whole layer (motion plan 3.4). */
+const SINGLE_ITEM = new Set(['image', 'video', 'code', 'diagram']);
+
+/**
+ * One visual's layer: its own stacking context (gallery z-indexes stay inside), the entrance of
+ * single-item visuals, and the handover to the next visual — kept under it until `until`, fading
+ * out linearly from `shownFor` when `fadeOut` (motion plan 4.3).
+ */
+const Handover: React.FC<{
+  shownFor: number;
+  until: number;
+  fadeOut: boolean;
+  enter: ItemPlan | undefined;
+  style: React.CSSProperties;
+  children: React.ReactNode;
+}> = ({ shownFor, until, fadeOut, enter, style, children }) => {
+  const frame = useCurrentFrame();
+  const out =
+    fadeOut && until > shownFor
+      ? interpolate(frame, [shownFor, until], [1, 0], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        })
+      : 1;
+  const base: React.CSSProperties = { ...style, isolation: 'isolate', opacity: out };
+  return <AbsoluteFill style={compose(base, itemEnter(enter, frame))}>{children}</AbsoluteFill>;
+};
+
 /** One scene, scene-local frames (frame 0 = scene start). */
 const SceneComp: React.FC<SceneProps> = ({
   scene,
@@ -101,6 +131,7 @@ const SceneComp: React.FC<SceneProps> = ({
   idle,
   output,
   still,
+  animation,
   subtitleStyle,
   transition,
   theme: themeProp,
@@ -150,124 +181,130 @@ const SceneComp: React.FC<SceneProps> = ({
           ...sides.right.map((c) => [c.key, 'right'] as const),
         ])
       : undefined;
-  // Visual i is shown from its start (the first one from frame 0) until the next visual starts.
-  const visuals = scene.visuals.map((v, i) => {
-    const from = i === 0 ? 0 : v.startFrame;
-    const to = scene.visuals[i + 1]?.startFrame ?? scene.durationFrames;
-    return { ...v, from, to };
+  // Visual i is shown from its start (the first one from frame 0) until the next visual starts
+  // (motion plan 3.0: ends cut at later starts; segments of length 0 are not drawn). With
+  // animation, a visual stays a little under the next one (crossfade, 4.3).
+  const planned = planScene(scene, animation);
+  const visuals = planned.segments.flatMap((s, i) => {
+    const plan = planned.plans[i];
+    const xf = planned.crossfades[i]!;
+    return s.drawn && plan ? [{ ...s, i, plan, xf, cues: planned.cues[i]! }] : [];
   });
-  const cuesIn = (from: number, to: number): TimelineCue[] =>
-    scene.cues
-      .filter((c) => c.frame >= from && c.frame < to)
-      .map((c) => ({ ...c, frame: c.frame - from }));
 
   return (
     <ThemeContext.Provider value={theme}>
       <AreaContext.Provider value={area}>
         <SubtitleLookContext.Provider value={look}>
           <AbsoluteFill style={{ background: theme.background }}>
-            {visuals.map(({ visual, from, to }, i) => (
-              <Sequence key={i} from={from} durationInFrames={Math.max(1, to - from)} layout="none">
-                <AbsoluteFill
-                  style={
-                    g.mode !== 'none' && visual.type !== 'image'
-                      ? { ...area, width: 'auto', height: 'auto' }
-                      : {}
-                  }
-                >
-                  {visual.type === 'title' ? (
-                    <TitleVisual label={visual.label ?? ''} fontFamily={fontFamily} />
-                  ) : visual.type === 'image' && visual.attrs.src ? (
-                    <ImageVisual
-                      src={assetPaths[visual.attrs.src] ?? visual.attrs.src}
-                      size={imageSizes[visual.attrs.src] ?? [1920, 1080]}
-                      cues={cuesIn(from, to)}
-                      area={area}
-                      shows={Object.fromEntries(
-                        cuesIn(from, to)
-                          .map((c) => c.attrs.show)
-                          .filter((x): x is string => !!x && !!assetPaths[x])
-                          .map((x) => [
-                            x,
-                            { src: assetPaths[x]!, size: imageSizes[x] ?? [1920, 1080] },
-                          ]),
-                      )}
-                      duration={to - from}
-                      kenBurns={visual.attrs.kenburns !== 'off'}
-                      subtitle={m}
-                    />
-                  ) : visual.type === 'bullets' ? (
-                    <BulletsVisual
-                      items={visual.items ?? []}
-                      cues={cuesIn(from, to)}
-                      fontFamily={fontFamily}
-                    />
-                  ) : visual.type === 'code' ? (
-                    <CodeVisual code={visual.body ?? ''} cues={cuesIn(from, to)} />
-                  ) : visual.type === 'table' ? (
-                    <TableVisual
-                      rows={visual.rows ?? []}
-                      cues={cuesIn(from, to)}
-                      fontFamily={fontFamily}
-                    />
-                  ) : visual.type === 'split' && visual.images?.[0] ? (
-                    <SplitVisual
-                      image={{
-                        ...visual.images[0],
-                        src: assetPaths[visual.images[0].src] ?? visual.images[0].src,
-                      }}
-                      md={visual.md ?? []}
-                      cues={cuesIn(from, to)}
-                      imageRight={visual.attrs.side === 'right'}
-                      fontFamily={fontFamily}
-                    />
-                  ) : visual.type === 'markdown' ? (
-                    <MarkdownVisual
-                      md={visual.md ?? []}
-                      cues={cuesIn(from, to)}
-                      fontFamily={fontFamily}
-                    />
-                  ) : visual.type === 'diagram' ? (
-                    <DiagramVisual
-                      code={visual.body ?? ''}
-                      cues={cuesIn(from, to)}
-                      fontFamily={fontFamily}
-                    />
-                  ) : visual.type === 'compare' ? (
-                    <CompareVisual
-                      columns={visual.columns ?? []}
-                      cues={cuesIn(from, to)}
-                      fontFamily={fontFamily}
-                    />
-                  ) : visual.type === 'gallery' ? (
-                    <GalleryVisual
-                      images={(visual.images ?? []).map((im) => ({
-                        ...im,
-                        src: assetPaths[im.src] ?? im.src,
-                      }))}
-                      cues={cuesIn(from, to)}
-                      fontFamily={fontFamily}
-                    />
-                  ) : visual.type === 'chart' ? (
-                    <ChartVisual
-                      rows={visual.rows ?? []}
-                      cues={cuesIn(from, to)}
-                      {...(visual.attrs.unit ? { unit: visual.attrs.unit } : {})}
-                      fontFamily={fontFamily}
-                    />
-                  ) : visual.type === 'video' && visual.attrs.src ? (
-                    <VideoVisual
-                      src={assetPaths[visual.attrs.src] ?? visual.attrs.src}
-                      start={Number(visual.attrs.start ?? 0)}
-                    />
-                  ) : visual.type === 'quote' ? (
-                    <QuoteVisual
-                      items={visual.items ?? []}
-                      {...(visual.attrs.by ? { by: visual.attrs.by } : {})}
-                      fontFamily={fontFamily}
-                    />
-                  ) : null}
-                </AbsoluteFill>
+            {visuals.map(({ visual, from, to, i, plan, xf, cues: segCues }) => (
+              <Sequence
+                key={i}
+                from={from}
+                durationInFrames={Math.max(1, xf.extendTo - from)}
+                layout="none"
+              >
+                <MotionContext.Provider value={{ plan, animation }}>
+                  <Handover
+                    shownFor={to - from}
+                    until={xf.extendTo - from}
+                    fadeOut={xf.fadeOut}
+                    enter={SINGLE_ITEM.has(visual.type) ? plan.items[0] : undefined}
+                    style={
+                      g.mode !== 'none' && visual.type !== 'image'
+                        ? { ...area, width: 'auto', height: 'auto' }
+                        : {}
+                    }
+                  >
+                    {visual.type === 'title' ? (
+                      <TitleVisual label={visual.label ?? ''} fontFamily={fontFamily} />
+                    ) : visual.type === 'image' && visual.attrs.src ? (
+                      <ImageVisual
+                        src={assetPaths[visual.attrs.src] ?? visual.attrs.src}
+                        size={imageSizes[visual.attrs.src] ?? [1920, 1080]}
+                        cues={segCues}
+                        area={area}
+                        shows={Object.fromEntries(
+                          segCues
+                            .map((c) => c.attrs.show)
+                            .filter((x): x is string => !!x && !!assetPaths[x])
+                            .map((x) => [
+                              x,
+                              { src: assetPaths[x]!, size: imageSizes[x] ?? [1920, 1080] },
+                            ]),
+                        )}
+                        duration={to - from}
+                        kenBurns={visual.attrs.kenburns !== 'off'}
+                        subtitle={m}
+                      />
+                    ) : visual.type === 'bullets' ? (
+                      <BulletsVisual
+                        items={visual.items ?? []}
+                        cues={segCues}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'code' ? (
+                      <CodeVisual code={visual.body ?? ''} cues={segCues} />
+                    ) : visual.type === 'table' ? (
+                      <TableVisual
+                        rows={visual.rows ?? []}
+                        cues={segCues}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'split' && visual.images?.[0] ? (
+                      <SplitVisual
+                        image={{
+                          ...visual.images[0],
+                          src: assetPaths[visual.images[0].src] ?? visual.images[0].src,
+                        }}
+                        md={visual.md ?? []}
+                        cues={segCues}
+                        imageRight={visual.attrs.side === 'right'}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'markdown' ? (
+                      <MarkdownVisual md={visual.md ?? []} cues={segCues} fontFamily={fontFamily} />
+                    ) : visual.type === 'diagram' ? (
+                      <DiagramVisual
+                        code={visual.body ?? ''}
+                        cues={segCues}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'compare' ? (
+                      <CompareVisual
+                        columns={visual.columns ?? []}
+                        cues={segCues}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'gallery' ? (
+                      <GalleryVisual
+                        images={(visual.images ?? []).map((im) => ({
+                          ...im,
+                          src: assetPaths[im.src] ?? im.src,
+                        }))}
+                        cues={segCues}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'chart' ? (
+                      <ChartVisual
+                        rows={visual.rows ?? []}
+                        cues={segCues}
+                        {...(visual.attrs.unit ? { unit: visual.attrs.unit } : {})}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'video' && visual.attrs.src ? (
+                      <VideoVisual
+                        src={assetPaths[visual.attrs.src] ?? visual.attrs.src}
+                        start={Number(visual.attrs.start ?? 0)}
+                      />
+                    ) : visual.type === 'quote' ? (
+                      <QuoteVisual
+                        items={visual.items ?? []}
+                        {...(visual.attrs.by ? { by: visual.attrs.by } : {})}
+                        fontFamily={fontFamily}
+                      />
+                    ) : null}
+                  </Handover>
+                </MotionContext.Provider>
               </Sequence>
             ))}
             {g.mode === 'character' ? (
@@ -350,6 +387,7 @@ const placeholder: SceneProps = {
   idle: true,
   output: 'youtube',
   still: false,
+  animation: 'full',
 };
 
 type ProbeProps = {

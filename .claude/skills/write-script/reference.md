@@ -40,6 +40,7 @@ bgm: { src: assets/music.mp3, credit: "Title — Artist (CC0)" }   # looped, duc
   # level: -30 (LUFS of the music alone), duck: true
 sfx: auto                                 # whoosh on visuals, pop on marks, click on highlights
 transition: fade                          # dip to background between scenes (or per output)
+animation: full                           # full (default): visuals enter and crossfade | off: none (or per output)
 theme: dark                               # light | dark | { base: dark, accent: "#22d3ee", background: …, text: … }
 logo: { src: assets/logo.png, position: top-right, size: 0.08 }   # corner logo
 translationOf: script.ko.md               # translations only
@@ -157,6 +158,42 @@ moved playful` (turned toward the other speaker), `front-<expression>` (to the v
 `glance-neutral glance-surprised glance-happy glance-puzzled` (head turn only), and the poses
 `wave point akimbo cheer arms-crossed hands-together`; in the head close-up `neutral happy sad
 surprised moved serious`.
+
+## Motion
+
+Every visual enters with a short effect, its items one after another, and a new visual replaces
+the previous one with a short crossfade (frontmatter `animation: full`, the default).
+`animation: off` (or `outputs.<name>.animation: off`) draws visuals without entrances or
+crossfades, as 0.13 did (titles and quotes still fade in, chart bars still grow), but `reveal=cue`
+still reveals and `appear=` is ignored. It is not 0.13 exactly: visuals shown for no time are not
+drawn, gallery pictures stay under subtitles and the logo, and stills pick other frames. This is
+the motion of visuals; `motion=` on a speaker is the character's gesture.
+
+- `appear=auto|fade|rise|pop|wipe|none` on any visual but `::thumbnail`: `auto` is the kind's own
+  (titles, quotes, lists and text cards rise; images, video, code and diagrams fade; gallery images
+  pop). A table draws `pop` and `wipe` as `rise`. The first visual of a scene that is an image or
+  a video appears at once unless `appear=` says otherwise.
+- `reveal=cue` on bullets, table, chart, compare, gallery, markdown, split: the first item shows
+  with the block, each other appears at the first cue pointing at it or a later item
+  (`highlight=` / `row=` as below; skipped items appear together). Such a cue also highlights:
+  there is no cue that only reveals. `reveal=off` (the default) needs no cue: the items enter with
+  the block. lint warns `reveal-no-cue` (no cue points into the block) and `reveal-unreached`
+  (some items never appear).
+- A thumbnail taken from a scene with `reveal=cue` may show only the first items: use
+  `::thumbnail{src=…}` for a fixed picture.
+
+<!-- s2v:example -->
+```md
+:::bullets{reveal=cue}
+- 폰트 파일을 미리 받기
+- 글꼴이 바뀌는 순간 줄이기
+- 필요한 글자만 받기
+:::
+
+host: 먼저 :cue[미리 받기]{highlight=0}부터 봅시다. 다음은 :cue[바뀌는 순간]{highlight=1}을 줄이는 방법이고, 마지막은 :cue[필요한 글자]{highlight=2}만 받는 것입니다.
+
+::title[정리]{appear=pop}
+```
 
 ## Narration
 

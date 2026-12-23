@@ -101,6 +101,13 @@ jobs:
           node packages/cli/dist/main.js snapshot videos/sample-ko/script.ko.md --output youtube --frozen-audio --frames --out-dir "$RUNNER_TEMP/stills"
           test -s "$RUNNER_TEMP/stills/youtube.ko.snapshot.png"
           node scripts/check-frames.mjs "$RUNNER_TEMP/stills/youtube.ko.frames" 2
+      - name: motion stills (stage A)
+        run: |
+          # a copy, so the lock and audio stay out of the repository; mock voices need no service
+          cp -R packages/cli/test/fixtures/motion "$RUNNER_TEMP/motion"
+          S2V_TTS=mock node packages/cli/dist/main.js snapshot "$RUNNER_TEMP/motion/script.ko.md" --output youtube --frames --out-dir "$RUNNER_TEMP/motion-stills"
+          node scripts/check-frames.mjs "$RUNNER_TEMP/motion-stills/youtube.ko.frames" 3
+          node scripts/check-motion-frames.mjs "$RUNNER_TEMP/motion-stills/youtube.ko.frames" "$RUNNER_TEMP/motion/script.ko.md"
       - name: capture in a real browser (S5)
         run: |
           # capture keeps the browser sandbox on: let it make its user namespace

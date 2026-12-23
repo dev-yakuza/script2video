@@ -102,6 +102,41 @@ export const FACE_MOTION: Record<string, string> = {
 };
 
 export const ASPECTS = ['16:9', '9:16', '1:1'] as const;
+
+/**
+ * Motion plan (stage A): `animation` switches entrance effects, crossfades and pulses for an
+ * output; `off` draws as 0.13.2 did (cue reveals still work).
+ */
+export const ANIMATIONS = ['full', 'off'] as const;
+export type Animation = (typeof ANIMATIONS)[number];
+/** `appear=` values on a visual block (`auto`: the block kind's default). */
+export const APPEARS = ['auto', 'fade', 'rise', 'pop', 'wipe', 'none'] as const;
+/** Visual blocks that take `appear=` (every drawn visual; not `::thumbnail`). */
+export const APPEAR_KINDS = [
+  'title',
+  'image',
+  'video',
+  'bullets',
+  'code',
+  'table',
+  'quote',
+  'compare',
+  'gallery',
+  'chart',
+  'markdown',
+  'split',
+  'diagram',
+] as const;
+/** Visual blocks that take `reveal=cue`: their items appear at the cues that point at them. */
+export const REVEAL_KINDS = [
+  'bullets',
+  'table',
+  'chart',
+  'compare',
+  'gallery',
+  'markdown',
+  'split',
+] as const;
 export const LAYOUTS = ['presenter', 'dialogue', 'fullscreen', 'shorts'] as const;
 
 /** Subtitle look (PLAN 5.4). Frontmatter `subtitleStyle`, overridable per output. */
@@ -179,6 +214,8 @@ export const outputProfileSchema = z.object({
   shot: z.literal('full').optional(),
   /** Rhythm for this output (acting stage 5d), over `acting.rhythm`; an object sets factors. */
   rhythm: z.union([z.boolean(), rhythmValuesSchema]).optional(),
+  /** Entrance effects and crossfades for this output (motion plan 3.3), over `animation`. */
+  animation: z.enum(ANIMATIONS).optional(),
 });
 export type OutputProfile = z.infer<typeof outputProfileSchema>;
 
@@ -242,8 +279,21 @@ export const frontmatterSchema = z.object({
   allowDrift: z.boolean().default(false),
   /** Acting (acting plan 2.6). No default: scripts without it keep the same parsed meta. */
   acting: actingSchema.optional(),
+  /**
+   * Entrance effects, crossfades and pulses (motion plan 3.3); absent = full. No default, so
+   * scripts without it keep the same parsed meta. An output's `animation` wins.
+   */
+  animation: z.enum(ANIMATIONS).optional(),
 });
 export type Frontmatter = z.infer<typeof frontmatterSchema>;
+
+/** The animation an output is drawn with: its own, else the script's, else `full`. */
+export function effectiveAnimation(
+  meta: Pick<Frontmatter, 'animation'>,
+  profile: Pick<OutputProfile, 'animation'> | undefined,
+): Animation {
+  return profile?.animation ?? meta.animation ?? 'full';
+}
 
 /** Inline content of a narration paragraph, in reading order. */
 export type Inline =

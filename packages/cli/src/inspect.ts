@@ -17,6 +17,7 @@ import {
   characterModeFor,
   closedWorldErrors,
   contentOf,
+  effectiveAnimation,
   gainFor,
   logoOf,
   outputScenes,
@@ -411,11 +412,13 @@ export function inspectScript(
       subtitleStyle: _st,
       transition: _t,
       rhythm: _r,
+      animation: _an,
       ...look
     } = profile;
     // what the renderer applies: the output's transition over the script's, and the layout's
     // default subtitle mode (word for shorts)
     const transition = profile.transition ?? meta.transition;
+    const animation = effectiveAnimation(meta, profile);
     if (look.subtitles === (look.layout === 'shorts' ? 'word' : 'sentence')) delete look.subtitles;
     const why: string[] = [];
     // characters (S4b): drawn only when every cast member of the output has one (dialogueShape)
@@ -430,6 +433,7 @@ export function inspectScript(
       common,
       output: withoutDefaults(look, d.output!),
       transition: transition === 'none' ? undefined : transition,
+      animation: animation === 'full' ? undefined : animation,
       subtitleStyle: { ...style, font: style.font ? files.sha(style.font, 'font') : undefined },
       cast: castResolved,
       thumbnail: profile.aspect === '16:9' ? thumbSha : undefined,
