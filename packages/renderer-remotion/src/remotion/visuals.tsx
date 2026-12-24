@@ -1019,6 +1019,26 @@ export const VideoVisual: React.FC<{ src: string; start?: number }> = ({ src, st
 let mermaidReady: Promise<typeof import('mermaid').default> | null = null;
 let diagramCount = 0;
 
+/** Whether mermaid draws with its dark theme (the dark base theme's text color). */
+export const mermaidDark = (theme: { background: string; text: string }): boolean =>
+  theme.background.toLowerCase() !== '#f3f4f6' && theme.text.toLowerCase() === '#f3f4f6';
+
+/** A mermaid diagram rendered to SVG markup (shared with the drawn diagram, draw.tsx). */
+export function mermaidSvg(code: string, dark: boolean, fontFamily: string): Promise<string> {
+  mermaidReady ??= import('mermaid').then((m) => m.default);
+  return mermaidReady.then(async (mermaid) => {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: dark ? 'dark' : 'default',
+      fontFamily,
+      securityLevel: 'strict',
+      flowchart: { htmlLabels: false },
+    });
+    const { svg } = await mermaid.render(`s2v-diagram-${++diagramCount}`, code);
+    return svg;
+  });
+}
+
 /**
  * `:::diagram` (mermaid). Rendered once to SVG, held with delayRender until ready. A cue with
  * `node=A` lights node A (flowchart ids) and dims the rest.
@@ -1033,20 +1053,10 @@ export const DiagramVisual: React.FC<{ code: string; cues: TimelineCue[]; fontFa
   const { width, height, portrait, reserved } = useVisualArea();
   const [svg, setSvg] = useState<string | null>(null);
   const [handle] = useState(() => delayRender('mermaid diagram'));
-  const dark =
-    theme.background.toLowerCase() !== '#f3f4f6' && theme.text.toLowerCase() === '#f3f4f6';
+  const dark = mermaidDark(theme);
   useEffect(() => {
-    mermaidReady ??= import('mermaid').then((m) => m.default);
     let alive = true;
-    void mermaidReady.then(async (mermaid) => {
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: dark ? 'dark' : 'default',
-        fontFamily,
-        securityLevel: 'strict',
-        flowchart: { htmlLabels: false },
-      });
-      const { svg: out } = await mermaid.render(`s2v-diagram-${++diagramCount}`, code);
+    void mermaidSvg(code, dark, fontFamily).then((out) => {
       if (alive) setSvg(out);
       continueRender(handle);
     });

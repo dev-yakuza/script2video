@@ -262,7 +262,7 @@ dialogue; it follows the same reference and runs `lint` / `check` on the result.
 
 Visuals: `::title`, `::image` (zoom, circle / box / highlight / spotlight / arrow marks, image
 switches, slow Ken Burns drift), `:::bullets`, `:::code` (line highlight), `:::table` (row
-highlight), `:::chart` (bar, column, line, pie), `:::stat` (counting numbers), `:::steps`, `:::compare` (2–3 columns), `:::gallery`, `:::quote`, `:::markdown`, `:::split` (image + text), `:::diagram` (mermaid), `::video`.
+highlight), `:::chart` (bar, column, line, pie), `:::stat` (counting numbers), `:::steps`, `:::compare` (2–3 columns), `:::gallery`, `:::quote`, `:::markdown`, `:::split` (image + text), `:::diagram` (mermaid), `:::svg` (a picture drawn as it is explained), `::video`.
 A scene with narration whose first visual is missing or a `::title` without a label (the
 narration would start over a bare background) gets a `no-visual` warning from every command that
 reads the script; the exit code does not change. An image that does not fill the frame (a portrait
@@ -285,6 +285,13 @@ Infographics (0.15): `:::stat` shows 1–4 numbers, amounts counting up (`- **1,
 `:::steps` numbered steps joined by a line, and `:::chart{type=column|line|pie}` adds vertical
 bars, a line and a pie to the bar chart; `reveal=cue` works on all of them. `type=` used to be
 ignored, so a chart that already said `type=pie` now draws a pie.
+Drawing (0.16): `:::svg` holds an SVG picture whose top-level parts are drawn one after another
+(lines traced, then fills and text); `part=box` cues highlight a part and, with `reveal=cue`,
+draw it at that word. The SVG is checked against a strict allow list and render budgets (no
+styles, scripts, external references or filters; `use` only into `<defs>`). `:::diagram{appear=draw}`
+sweeps a mermaid diagram along its flow; without it a diagram looks as before. Thumbnails now
+wait for a part, count, line or pie sweep still in progress, so a 0.15 `reveal=cue` infographic may give a
+later thumbnail frame.
 Sound: background music ducked under speech, synthesized sound effects (`sfx: auto`), scene
 fades. Look: `theme: light | dark`, corner logo, `subtitleStyle` (size, position, colors, font).
 

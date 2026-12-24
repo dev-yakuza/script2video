@@ -110,7 +110,11 @@ export const ASPECTS = ['16:9', '9:16', '1:1'] as const;
 export const ANIMATIONS = ['full', 'off'] as const;
 export type Animation = (typeof ANIMATIONS)[number];
 /** `appear=` values on a visual block (`auto`: the block kind's default). */
-export const APPEARS = ['auto', 'fade', 'rise', 'pop', 'wipe', 'none'] as const;
+export const APPEARS = ['auto', 'draw', 'fade', 'rise', 'pop', 'wipe', 'none'] as const;
+/** Kinds that take `appear=draw` (draw plan 3.1, 3.3). */
+export const DRAW_KINDS = ['svg', 'diagram'] as const;
+/** `:::svg{pace=…}`: frames to draw one part (draw plan 3.1). */
+export const PACES = ['slow', 'normal', 'fast'] as const;
 /** Visual blocks that take `appear=` (every drawn visual; not `::thumbnail`). */
 export const APPEAR_KINDS = [
   'title',
@@ -128,6 +132,7 @@ export const APPEAR_KINDS = [
   'diagram',
   'stat',
   'steps',
+  'svg',
 ] as const;
 /** Visual blocks that take `reveal=cue`: their items appear at the cues that point at them. */
 export const REVEAL_KINDS = [
@@ -140,6 +145,7 @@ export const REVEAL_KINDS = [
   'split',
   'stat',
   'steps',
+  'svg',
 ] as const;
 /** `:::chart{type=…}` (infographic plan 3.3); no `type` is `bar`. */
 export const CHART_TYPES = ['bar', 'column', 'line', 'pie'] as const;
@@ -398,6 +404,15 @@ export interface Visual {
   entries?: { title: string; text: string }[];
   /** Raw body for other containers (code, table, chart ...). */
   body?: string;
+  /** svg: the checked picture (draw plan 3.2); markup carries this block's id prefix. */
+  svg?: {
+    viewBox: string;
+    parts: { id?: string }[];
+    markup: string;
+    canon: string;
+    texts: string[];
+    uncolored: number;
+  };
 }
 
 export type Block = Paragraph | Visual;

@@ -17,7 +17,8 @@ voice and character paths are relative to the script). The syntax is in
    YouTube chapters, so keep them short and meaningful; aim for 3+ scenes of 10+ s.
 3. **Pick a visual per scene**: a screenshot from the source (`::image`), code (`:::code`), a
    list (`:::bullets`), a table (`:::table`), a quote (`:::quote{by=...}`), numbers
-   (`:::stat`), a process (`:::steps`), a chart (`:::chart{type=bar|column|line|pie}`) or a
+   (`:::stat`), a process (`:::steps`), a chart (`:::chart{type=bar|column|line|pie}`), a
+   picture drawn while explained (`:::svg` with `part=` cues, `:::diagram{appear=draw}`) or a
    title card (`::title`). Prefer the source's own screenshots: the
    narration points at them with `:cue`.
 4. **Write the narration for the ear**, not the eye:

@@ -17,8 +17,9 @@ const docs = ['SKILL.md', 'reference.md'].map((f) => readFileSync(join(SKILL, f)
 
 /** Fenced blocks right after a `<!-- s2v:<mark> -->` line. */
 function marked(mark: string): string[] {
-  const re = new RegExp(`<!-- s2v:${mark} -->\\n\`\`\`[a-z]*\\n([\\s\\S]*?)\\n\`\`\``, 'g');
-  return docs.flatMap((d) => [...d.matchAll(re)].map((m) => m[1]!));
+  // a fence of 3 or more backticks, closed by the same run (an example may hold ``` fences)
+  const re = new RegExp(`<!-- s2v:${mark} -->\\n(\`{3,})[a-z]*\\n([\\s\\S]*?)\\n\\1(?!\`)`, 'g');
+  return docs.flatMap((d) => [...d.matchAll(re)].map((m) => m[2]!));
 }
 
 const FRONTMATTER = `---
@@ -54,6 +55,9 @@ describe('write-script skill examples', () => {
       ':::steps',
       'type=pie',
       'type=line',
+      ':::svg',
+      'part=',
+      'appear=draw',
     ])
       expect(all).toContain(syntax);
   });

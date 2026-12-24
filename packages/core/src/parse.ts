@@ -21,6 +21,8 @@ import {
   APPEAR_KINDS,
   APPEARS,
   CHART_TYPES,
+  DRAW_KINDS,
+  PACES,
   REVEAL_KINDS,
   type Acting,
   type Block,
@@ -36,6 +38,13 @@ import {
 import { splitSentences, type SentenceIssue } from './sentences.js';
 import { entryOf, LEAD_MAX, listItemsPhrasing } from './entries.js';
 import { NUMBER_BODY } from './numbers.js';
+import { fnv1a64 } from './keys.js';
+import { scanSvg } from './svg.js';
+
+/** The id prefix of the n-th block of a scene's svg (draw plan 3.2-6): two pictures on screen never share ids. */
+export function svgIdPrefix(sceneId: string, block: number): string {
+  return `s2v-${fnv1a64(sceneId).toString(16).padStart(16, '0').slice(0, 8)}-${block}-`;
+}
 
 /** Every directive name the script format reserves (PLAN 4.1). */
 export const KNOWN_DIRECTIVES = [
@@ -54,6 +63,7 @@ export const KNOWN_DIRECTIVES = [
   'gallery',
   'stat',
   'steps',
+  'svg',
   'thumbnail',
   'cue',
   'pause',
@@ -79,6 +89,7 @@ export const IMPLEMENTED_DIRECTIVES = new Set<string>([
   'gallery',
   'stat',
   'steps',
+  'svg',
   'chart',
   'diagram',
   'markdown',
@@ -334,6 +345,18 @@ function visualAttrsCheck(
         `${name} appear=${attrs.appear} must be one of ${APPEARS.join(', ')}`,
         line,
       );
+    else if (attrs.appear === 'draw' && !(DRAW_KINDS as readonly string[]).includes(name))
+      diags.error(
+        'visual-appear',
+        `${name} appear=draw: only ${DRAW_KINDS.join(' and ')} draw their lines`,
+        line,
+      );
+  }
+  // draw plan 3.1
+  if (attrs.pace !== undefined) {
+    if (name !== 'svg') diags.error('visual-pace', `${name} takes no pace= (only svg)`, line);
+    else if (!(PACES as readonly string[]).includes(attrs.pace))
+      diags.error('visual-pace', `svg pace=${attrs.pace} must be one of ${PACES.join(', ')}`, line);
   }
   if (attrs.reveal !== undefined) {
     if (!(REVEAL_KINDS as readonly string[]).includes(name))
@@ -771,6 +794,26 @@ function visualFrom(
       return null;
     }
     return { kind: 'visual', line: line ?? 0, type: 'diagram', attrs, body: fence.value };
+  }
+  if (node.name === 'svg') {
+    // :::svg wraps a ```svg fenced block, checked and rewritten by scanSvg (draw plan 3.2).
+    const fence = node.children.find((c) => c.type === 'code');
+    if (!fence || fence.type !== 'code' || fence.lang !== 'svg') {
+      diags.error('svg-fence', ':::svg needs a ```svg block inside', line);
+      return null;
+    }
+    const scan = scanSvg(fence.value);
+    for (const w of scan.warnings) diags.warn(w.code, w.message, line);
+    for (const e of scan.errors) diags.error(e.code, e.message, line);
+    if (!scan.svg) return null;
+    return {
+      kind: 'visual',
+      line: line ?? 0,
+      type: 'svg',
+      attrs,
+      body: fence.value,
+      svg: scan.svg,
+    };
   }
   if (node.name === 'code') {
     // :::code wraps a fenced code block; the fence's language becomes attrs.lang.
@@ -1266,7 +1309,12 @@ export function parseScript(source: string): ParseResult {
           break;
         }
         const v = visualFrom(node, source, diags);
-        if (v) ensureScene(line).blocks.push(v);
+        if (v) {
+          const scene = ensureScene(line);
+          if (v.svg)
+            v.svg.markup = scanSvg(v.body!, svgIdPrefix(scene.id, scene.blocks.length)).svg!.markup;
+          scene.blocks.push(v);
+        }
         break;
       }
       case 'paragraph': {

@@ -191,7 +191,7 @@ the motion of visuals; `motion=` on a speaker is the character's gesture.
   (titles, quotes, lists and text cards rise; images, video, code and diagrams fade; gallery images
   pop). A table draws `pop` and `wipe` as `rise`. The first visual of a scene that is an image or
   a video appears at once unless `appear=` says otherwise.
-- `reveal=cue` on bullets, table, chart, compare, gallery, markdown, split, stat, steps: the first item shows
+- `reveal=cue` on bullets, table, chart, compare, gallery, markdown, split, stat, steps, svg: the first item shows
   with the block, each other appears at the first cue pointing at it or a later item
   (`highlight=` / `row=` as below; skipped items appear together). Such a cue also highlights:
   there is no cue that only reveals. `reveal=off` (the default) needs no cue: the items enter with
@@ -277,6 +277,86 @@ host: 신청한 뒤 :cue[심사]{highlight=1}를 거쳐 :cue[발급]{highlight=2
 host: 방문의 절반 이상은 검색에서 왔습니다.
 ```
 
+## Drawing
+
+`:::svg` (0.16) draws a picture you write as SVG, part by part while it is explained; a
+`:::diagram{appear=draw}` sweeps a mermaid diagram along its flow.
+
+- The block holds one ```` ```svg ```` fence with one `<svg viewBox="…">` (or numeric `width` and
+  `height`). Its **parts** are the drawn children of the root (`g`, `path`, `line`, `polyline`,
+  `polygon`, `rect`, `circle`, `ellipse`, `text`, `use`), in order, 1–30 of them; a part is named by
+  its `id` or its number (1-based). `defs`, markers and gradients are not parts.
+- `appear=auto|draw` (the default draws), `fade|rise|pop|wipe|none` (the whole block enters);
+  `reveal=cue`; `pace=slow|normal|fast` (frames per part: 36/24/14).
+- Drawing: each part's lines are traced in order, fills fade in as a line ends, text appears in
+  the last 40% of the part, `use` copies, filled shapes without a line and dashed lines fade in;
+  markers (arrowheads) appear when their line ends.
+- Cue `part=box`, `part=2` or `part=2-3`: the part's outlined shapes take the accent and the other
+  parts dim (held until the next `part=`). With `reveal=cue` part 1 shows first and each other
+  part is drawn at the first cue naming it or a later one (lint: `svg-part` for a name that is
+  not there, `reveal-unreached`). `part=` and `node=` cues make no automatic sound.
+- Colors: `var(--s2v-text)`, `var(--s2v-muted)`, `var(--s2v-accent)`, `var(--s2v-background)`,
+  `var(--s2v-header)` follow the theme; `currentColor` is the text color. A shape without fill or
+  stroke is black (SVG's default): lint warns `svg-color` on a dark theme. `font-family` is
+  dropped (the video's font is used).
+- Allowed: the elements above plus `tspan`, `defs`, `linearGradient`, `radialGradient` (≤ 16
+  `stop`s), `marker`, `title`, `desc`; presentation attributes (`fill`, `stroke`,
+  `stroke-width`, `opacity`, `transform`, `marker-end`, `text-anchor`, …). Not allowed: `style`,
+  `class`, `script`, event attributes, `foreignObject`, `image`, `a`, `clipPath`, `mask`,
+  `filter`, external references, CSS colors other than `#hex`, names, `rgb()`/`hsl()` (rewritten
+  as hex). Numbers, lists, paths and transforms are rewritten plainly (`1.` → `1`, any space between
+  numbers → one space); values a browser would drop (negative sizes, a transform with the wrong
+  number of arguments, `stroke-miterlimit` below 1 or with a unit) are errors.
+- `use` points only into `<defs>`: put the shape there and draw each copy with a `use`.
+  Text takes no `stroke` (outlined text is too heavy to draw); `stroke-dasharray` only on `line`,
+  `polyline`, `polygon`, `rect`, `circle`, `ellipse`; markers hold no text, opacity, dashes or
+  gradients.
+- Budgets (errors name the one hit): 64 KiB, 2000 elements, depth 32, a cost of 4000 (elements
+  with their `use` copies and marker copies, path points, text characters), 64 see-through layers,
+  200 gradient fills, 5000 dashes, and every outlined shape within about 1,000,000 px on screen —
+  keep coordinates near 0,0 and the viewBox close to the picture's size. A picture at the limits
+  can still take seconds a frame (thousands of shapes, tens of thousands of large overlapping
+  letters).
+- `:::diagram{appear=draw}`: direction from `graph|flowchart LR|RL|TB|TD|BT`, else a top-level
+  `direction` line, else top to bottom. Nodes fade in at their leading edge, edges are traced,
+  an edge label follows its edge, clusters come first, an edge running back waits for both ends;
+  dotted edges fade. Kinds without a flow (pie, gantt) appear almost at once. `node=` highlights
+  as before. Without `appear=draw` a diagram is drawn exactly as before; a cut (a diagram after a
+  diagram, a very short span) shows it at once.
+- Stills, thumbnails and `snapshot` wait for a part being drawn to finish. Since 0.16 the
+  thumbnail also waits for counts, lines and pie sweeps (0.15 `reveal=cue` infographics may pick a later
+  frame).
+
+<!-- s2v:example -->
+````md
+:::svg{reveal=cue}
+
+```svg
+<svg viewBox="0 0 400 200">
+  <defs><marker id="tip" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" orient="auto">
+    <path d="M0 0 L8 4 L0 8z" fill="var(--s2v-accent)"/></marker></defs>
+  <g id="box"><rect x="20" y="60" width="120" height="80" rx="8" stroke="var(--s2v-text)" fill="none"/></g>
+  <g id="arrow"><path d="M150 100 H250" stroke="var(--s2v-accent)" marker-end="url(#tip)"/></g>
+  <g id="cloud"><circle cx="320" cy="100" r="50" stroke="var(--s2v-text)" fill="var(--s2v-muted)"/></g>
+</svg>
+```
+
+:::
+
+host: 먼저 :cue[서버]{part=box}에서 :cue[요청이 나가]{part=arrow} :cue[클라우드]{part=cloud}에 닿습니다.
+
+:::diagram{appear=draw}
+
+```mermaid
+flowchart LR
+  A[요청] --> B{캐시?} -->|없음| C[원본]
+```
+
+:::
+
+host: 흐름도는 왼쪽부터 그려지고, :cue[캐시]{node=B}를 먼저 확인합니다.
+````
+
 ## Narration
 
 - A paragraph is narration; sentences split at `.`, `?`, `!` (ja: `。！？`).
@@ -293,6 +373,7 @@ host: 방문의 절반 이상은 검색에서 왔습니다.
   - table, chart: `row=2` or `row=2-3` (1-based body rows)
   - compare: `highlight=1` (0-based column); gallery: `highlight=2` (0-based image)
   - diagram: `node=B` (flowchart node id); markdown / split: `highlight=1` (0-based block)
+  - svg: `part=box` (id), `part=2` or `part=2-3` (1-based parts)
 - `sfx=pop|click|whoosh|ding|none` on any cue — that effect (none: silence the automatic one).
 - Acting: `key{emo=sad power=weak say="as if to herself" volume=soft speed=0.9}: text`.
   - `emo`: `neutral happy sad angry surprised anxious excited calm serious puzzled moved playful`

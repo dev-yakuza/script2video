@@ -22,7 +22,15 @@ export function lineRange(v: string | undefined): [number, number] | null {
  * integer (`1.0` and `01` are 1, an empty value is 0), `row` uses the end of its range (`2-3` → 2).
  * A reversed range or a row end of 0 reveals nothing.
  */
-export function revealTarget(kind: string, attrs: Record<string, string>): number | null {
+export function revealTarget(
+  kind: string,
+  attrs: Record<string, string>,
+  names?: (string | undefined)[],
+): number | null {
+  if (kind === 'svg') {
+    const r = partRange(attrs.part, names ?? []);
+    return r ? r[1] : null;
+  }
   if (ROW_KINDS.has(kind)) {
     const r = lineRange(attrs.row);
     if (!r || r[1] < r[0] || r[1] <= 0) return null;
@@ -34,8 +42,35 @@ export function revealTarget(kind: string, attrs: Record<string, string>): numbe
   return Number.isInteger(n) && n >= 0 ? n + 0 : null;
 }
 
+/**
+ * A cue `part=` of an svg (draw plan 3.1): a part id, a 1-based number or a range "2-4", as the
+ * 0-based inclusive range of parts, or null when it names nothing (unknown id, out of range,
+ * reversed). An id wins over a number (`part=2` is the part whose id is "2" — ids start with a
+ * letter, so this never happens).
+ */
+export function partRange(
+  v: string | undefined,
+  names: (string | undefined)[],
+): [number, number] | null {
+  if (v === undefined) return null;
+  const byId = names.indexOf(v);
+  if (byId >= 0) return [byId, byId];
+  const r = lineRange(v);
+  if (!r || r[1] < r[0] || r[0] < 1 || r[1] > names.length) return null;
+  return [r[0] - 1, r[1] - 1];
+}
+
 /** Whether a cue highlights item i (0-based), exactly as the renderer lights it. */
-export function highlightsItem(kind: string, attrs: Record<string, string>, i: number): boolean {
+export function highlightsItem(
+  kind: string,
+  attrs: Record<string, string>,
+  i: number,
+  names?: (string | undefined)[],
+): boolean {
+  if (kind === 'svg') {
+    const r = partRange(attrs.part, names ?? []);
+    return r !== null && i >= r[0] && i <= r[1];
+  }
   if (ROW_KINDS.has(kind)) {
     const r = lineRange(attrs.row);
     return r !== null && i + 1 >= r[0] && i + 1 <= r[1];
@@ -61,6 +96,8 @@ export function itemCount(v: Visual): number {
     case 'stat':
     case 'steps':
       return v.entries?.length ?? 0;
+    case 'svg':
+      return v.svg?.parts.length ?? 0;
     default:
       return 0;
   }

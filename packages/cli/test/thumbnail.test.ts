@@ -40,6 +40,51 @@ const timeline = (...scenes: TimelineScene[]) =>
   ({ fps: 30, output: 'youtube', scenes }) as unknown as Timeline;
 
 describe('thumbnailTarget', () => {
+  it('keeps a 0.15 infographic without reveal, moves one with reveal=cue past its count', () => {
+    const stat = (attrs: Record<string, string>) =>
+      v('stat', {
+        attrs,
+        entries: [
+          { title: '1,200원', text: '비용' },
+          { title: '790ms', text: '로딩' },
+        ],
+      } as Partial<Visual>);
+    const plain = scene('p', 300, [[0, stat({})]]);
+    // no reveal: the counts ran at the start; the middle (150) as in 0.15
+    expect(thumbnailTarget(timeline(plain), false)).toEqual({ sceneId: 'p', frame: 150 });
+    const cued = scene('c', 300, [[0, stat({ reveal: 'cue' })]]);
+    cued.cues = [
+      { frame: 145, phrase: 'x', attrs: { highlight: '1' } },
+    ] as unknown as TimelineScene['cues'];
+    // reveal=cue: the second card counts from its cue (145) through the middle; 0.15 took 150
+    expect(thumbnailTarget(timeline(cued), false)).toEqual({ sceneId: 'c', frame: 171 });
+  });
+
+  it('waits for a part still being drawn (draw plan 5.3); tail-less visuals keep their frame', () => {
+    const svg = v('svg', {
+      attrs: { reveal: 'cue' },
+      svg: {
+        viewBox: '0 0 1 1',
+        parts: [{}, {}, {}],
+        markup: '',
+        canon: '',
+        texts: [],
+        uncolored: 0,
+      },
+    } as Partial<Visual>);
+    const s = scene('d', 600, [[0, svg]]);
+    s.cues = [
+      { frame: 290, phrase: 'x', attrs: { part: '3' } },
+    ] as unknown as TimelineScene['cues'];
+    // the cue opens parts 2 and 3 one step apart (tails 290–314, 314–338); the middle (300)
+    // falls in them: taken once both are drawn
+    expect(thumbnailTarget(timeline(s), false)).toEqual({ sceneId: 'd', frame: 340 });
+    expect(thumbnailTarget(timeline(s), false, 'none', 'off')).toEqual({
+      sceneId: 'd',
+      frame: 300,
+    });
+  });
+
   it('skips a bare scene: the middle of the next scene first visual', () => {
     const t = timeline(
       scene('intro', 900),

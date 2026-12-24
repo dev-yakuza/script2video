@@ -8,6 +8,7 @@ import {
   FADE_FRAMES,
   planScene,
   renderStills,
+  settledAt,
   type Animation,
   type RenderOptions,
 } from '@script2video/renderer-remotion';
@@ -99,7 +100,12 @@ export function thumbnailTarget(
     // after the previous visual has left (crossfade) and this one has entered
     const k = span ? drawn.indexOf(span) : -1;
     const prevEnd = k > 0 ? planned.crossfades[drawn[k - 1]!.i]!.extendTo : from;
-    const pref = Math.max(mid, prevEnd, span ? from + span.plan.enterEnd + 2 : 0);
+    let pref = Math.max(mid, prevEnd, span ? from + span.plan.enterEnd + 2 : 0);
+    // tails begun by then (a part being drawn, a count, a sweep) end first, as in snapshot
+    if (span && animation === 'full' && pref >= from && pref < to) {
+      const f = from + settledAt(span.plan, pref - from);
+      if (f !== pref) pref = f + 2;
+    }
     // a span too short to clear the fades keeps its middle
     return {
       sceneId: scene.id,

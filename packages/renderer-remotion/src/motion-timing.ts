@@ -50,8 +50,23 @@ export const REVEAL_KINDS: ReadonlySet<string> = new Set([
   'split',
   'stat',
   'steps',
+  'svg',
 ]);
-const APPEARS: ReadonlySet<string> = new Set(['auto', 'fade', 'rise', 'pop', 'wipe', 'none']);
+const APPEARS: ReadonlySet<string> = new Set([
+  'auto',
+  'draw',
+  'fade',
+  'rise',
+  'pop',
+  'wipe',
+  'none',
+]);
+/** Draw plan 4.1: frames to draw one svg part by `pace=`, the most the part starts spread over, a diagram's sweep. */
+export const PACE: Readonly<Record<string, number>> = { slow: 36, normal: 24, fast: 14 };
+export const SPREAD = 72;
+export const DIAGRAM_DRAW = 48;
+/** A diagram node's or label's fade, and the shortest edge stroke (draw plan 3.3). */
+export const DIAGRAM_FADE = 8;
 
 interface KindStyle {
   effect: Effect;
@@ -76,6 +91,8 @@ export const KIND_STYLE: Readonly<Record<string, KindStyle>> = {
   split: { effect: 'rise', len: 12, d: 24 },
   stat: { effect: 'pop', len: 12 },
   steps: { effect: 'rise', len: 12, d: 24 },
+  // draw plan 5.2: svg's appear=auto draws (planDraw); this is appear=fade|rise|pop|wipe's length
+  svg: { effect: 'fade', len: 10 },
 };
 const SPLIT_MEDIA: KindStyle = { effect: 'fade', len: 10 };
 /** Rise distance for kinds without one in the table. */
@@ -113,8 +130,29 @@ export function lineRange(v: string | undefined): [number, number] | null {
   return [a, Number(m[2] ?? a)];
 }
 
+/** An svg cue `part=` as a 0-based inclusive range of parts, or null (core `partRange`). */
+export function partRange(
+  v: string | undefined,
+  names: (string | undefined)[],
+): [number, number] | null {
+  if (v === undefined) return null;
+  const byId = names.indexOf(v);
+  if (byId >= 0) return [byId, byId];
+  const r = lineRange(v);
+  if (!r || r[1] < r[0] || r[0] < 1 || r[1] > names.length) return null;
+  return [r[0] - 1, r[1] - 1];
+}
+
 /** The 0-based item a cue reveals up to, or null (core `revealTarget`). */
-export function revealTarget(kind: string, attrs: Record<string, string>): number | null {
+export function revealTarget(
+  kind: string,
+  attrs: Record<string, string>,
+  names?: (string | undefined)[],
+): number | null {
+  if (kind === 'svg') {
+    const r = partRange(attrs.part, names ?? []);
+    return r ? r[1] : null;
+  }
   if (ROW_KINDS.has(kind)) {
     const r = lineRange(attrs.row);
     if (!r || r[1] < r[0] || r[1] <= 0) return null;
@@ -127,7 +165,16 @@ export function revealTarget(kind: string, attrs: Record<string, string>): numbe
 }
 
 /** Whether a cue highlights item i (core `highlightsItem`): what the components light. */
-export function highlightsItem(kind: string, attrs: Record<string, string>, i: number): boolean {
+export function highlightsItem(
+  kind: string,
+  attrs: Record<string, string>,
+  i: number,
+  names?: (string | undefined)[],
+): boolean {
+  if (kind === 'svg') {
+    const r = partRange(attrs.part, names ?? []);
+    return r !== null && i >= r[0] && i <= r[1];
+  }
   if (ROW_KINDS.has(kind)) {
     const r = lineRange(attrs.row);
     return r !== null && i + 1 >= r[0] && i + 1 <= r[1];
@@ -137,8 +184,12 @@ export function highlightsItem(kind: string, attrs: Record<string, string>, i: n
 
 type VisualShape = Pick<
   Visual,
-  'type' | 'attrs' | 'items' | 'rows' | 'columns' | 'images' | 'md' | 'entries'
+  'type' | 'attrs' | 'items' | 'rows' | 'columns' | 'images' | 'md' | 'entries' | 'svg'
 >;
+
+/** An svg's part ids by number (draw plan 3.1); empty for other kinds. */
+export const partNames = (v: Pick<Visual, 'svg'>): (string | undefined)[] =>
+  v.svg?.parts.map((p) => p.id) ?? [];
 
 /**
  * Items that enter one by one: bullets, body rows, bars, columns, images, text blocks; else 1
@@ -161,6 +212,8 @@ export function itemCount(v: VisualShape): number {
     case 'stat':
     case 'steps':
       return v.entries?.length ?? 0;
+    case 'svg':
+      return v.svg?.parts.length ?? 1;
     default:
       return 1;
   }
@@ -208,6 +261,11 @@ export interface ItemPlan {
    */
   barStart?: number;
   grow?: number;
+  /**
+   * svg and diagram `appear=draw` (draw plan 4.1): the item is drawn over its tail (lines traced,
+   * the rest faded) instead of entering with `effect`.
+   */
+  draw?: boolean;
   /**
    * Infographics (infographic plan 3.6): stat's count-up, the line into step or point i (it ends
    * where the item starts), a pie slice's sweep. Absent on stat: no count, the value as written.
@@ -265,9 +323,10 @@ function revealFrames(
   kind: string,
   n: number,
   cues: TimelineCue[],
+  names: (string | undefined)[],
 ): { frames: number[]; by: (number | undefined)[] } {
   const order = cues
-    .map((c, idx) => ({ c, idx, target: revealTarget(kind, c.attrs) }))
+    .map((c, idx) => ({ c, idx, target: revealTarget(kind, c.attrs, names) }))
     .filter((x) => x.target !== null)
     .sort((a, b) => a.c.frame - b.c.frame);
   const frames: number[] = [0];
@@ -281,9 +340,15 @@ function revealFrames(
 }
 
 /** The first cue frame highlighting item i, or Infinity (motion plan 3.4 "강조 먼저"). */
-function firstHighlight(kind: string, cues: TimelineCue[], i: number): number {
+function firstHighlight(
+  kind: string,
+  cues: TimelineCue[],
+  i: number,
+  names?: (string | undefined)[],
+): number {
   let best = Infinity;
-  for (const c of cues) if (c.frame < best && highlightsItem(kind, c.attrs, i)) best = c.frame;
+  for (const c of cues)
+    if (c.frame < best && highlightsItem(kind, c.attrs, i, names)) best = c.frame;
   return best;
 }
 
@@ -292,7 +357,8 @@ function chosenEffect(visual: VisualShape, first: boolean): Effect {
   const raw = visual.attrs.appear;
   const appear = raw !== undefined && APPEARS.has(raw) ? raw : 'auto';
   let effect: Effect;
-  if (appear === 'auto') {
+  // draw is not a block effect (draw plan 4.1): drawn blocks are planned before this matters
+  if (appear === 'auto' || appear === 'draw') {
     if (first && (visual.type === 'image' || visual.type === 'video')) return 'none';
     effect = KIND_STYLE[visual.type]?.effect ?? 'fade';
   } else effect = appear as Effect;
@@ -306,7 +372,7 @@ export function planVisual(visual: VisualShape, ctx: PlanContext): VisualPlan {
   const n = itemCount(visual);
   const reveal = visual.attrs.reveal === 'cue' && REVEAL_KINDS.has(kind) && n > 1;
   const { frames: rf, by } = reveal
-    ? revealFrames(kind, n, ctx.cues)
+    ? revealFrames(kind, n, ctx.cues, partNames(visual))
     : { frames: [] as number[], by: [] as (number | undefined)[] };
   const cut = ctx.animation === 'full' && cutsAfter(visual, ctx.from, ctx.prev);
   // appear= is ignored with animation off (motion plan 3.3)
@@ -346,6 +412,9 @@ export function planVisual(visual: VisualShape, ctx: PlanContext): VisualPlan {
 
   let effect = chosenEffect(visual, ctx.prev === undefined);
   if (cut || S < MIN_SEGMENT) effect = 'none';
+  const drawArgs = { n, reveal, rf, by, S, base, revealEndsOf };
+  if (drawsLines(visual)) return planDraw(visual, ctx, drawArgs, effect === 'none');
+  if (kind === 'svg' && effect !== 'none') return planSvgEntrance(effect, drawArgs);
   if (effect === 'none') {
     const items = Array.from({ length: n }, (_, i) => NONE_ITEM(reveal ? rf[i]! : 0));
     return {
@@ -399,6 +468,260 @@ export function planVisual(visual: VisualShape, ctx: PlanContext): VisualPlan {
     enterEnd,
     revealEnds: revealEndsOf(items, (it) => it.start + it.len),
   };
+}
+
+/**
+ * Whether a block traces its lines (draw plan 3.1, 3.3): an svg unless `appear=` names a block
+ * effect, a diagram only with `appear=draw`.
+ */
+export function drawsLines(visual: Pick<Visual, 'type' | 'attrs'>): boolean {
+  const a = visual.attrs.appear;
+  if (visual.type === 'diagram') return a === 'draw';
+  if (visual.type !== 'svg') return false;
+  return a === undefined || a === 'auto' || a === 'draw' || !APPEARS.has(a);
+}
+
+/**
+ * svg and diagram drawing (draw plan 4.1). No block effect; every item carries a tail over which
+ * its lines are traced. `atOnce` (a cut, or a segment shorter than MIN_SEGMENT) shows each item
+ * drawn the moment it appears.
+ */
+function planDraw(
+  visual: VisualShape,
+  ctx: PlanContext,
+  a: InfographicArgs,
+  atOnce: boolean,
+): VisualPlan {
+  const { n, reveal, rf, by, S, base, revealEndsOf } = a;
+  const drawn = (start: number, len: number): ItemPlan => ({
+    start,
+    len: 0,
+    effect: 'none',
+    d: 0,
+    draw: true,
+    tail: { start, len },
+  });
+  let items: ItemPlan[];
+  if (atOnce) items = Array.from({ length: n }, (_, i) => drawn(reveal ? rf[i]! : 0, 0));
+  else if (visual.type === 'diagram') {
+    const T = DIAGRAM_DRAW > S / 2 ? Math.max(DIAGRAM_FADE, Math.round(S / 2)) : DIAGRAM_DRAW;
+    items = [drawn(0, T)];
+  } else {
+    const pace = PACE[visual.attrs.pace ?? 'normal'] ?? PACE.normal!;
+    const step = Math.min(pace, Math.floor(SPREAD / Math.max(1, n - 1)));
+    if (!reveal) {
+      const E = (n - 1) * step + pace;
+      let [stepC, paceC] = [step, pace];
+      if (E > S / 2) {
+        const k = S / 2 / E;
+        stepC = Math.floor(step * k);
+        paceC = Math.max(2, Math.round(pace * k));
+      }
+      // highlight first (stage A step 5): a part= cue before a part's turn draws it at the cue
+      const names = partNames(visual);
+      items = Array.from({ length: n }, (_, i) =>
+        drawn(Math.min(i * stepC, firstHighlight('svg', ctx.cues, i, names)), paceC),
+      );
+    } else {
+      // part 1 is the first entrance (n = 1); the rest come in bundles at their cues
+      const pace0 = pace > S / 2 ? Math.max(2, Math.round(S / 2)) : pace;
+      items = Array.from({ length: n }, (_, i) => drawn(0, i === 0 ? pace0 : 0));
+      forBundles(n, rf, by, items, (bundle, at) => {
+        const R = S - at;
+        if (R <= 0) {
+          for (const i of bundle) items[i] = drawn(at, 0);
+          return at;
+        }
+        const E = (bundle.length - 1) * step + pace;
+        let [stepC, paceC] = [step, pace];
+        if (E > R / 2) {
+          const k = R / 2 / E;
+          stepC = Math.floor(step * k);
+          paceC = Math.max(0, Math.round(pace * k));
+        }
+        bundle.forEach((i, j) => (items[i] = drawn(at + j * stepC, paceC)));
+        return at + (bundle.length - 1) * stepC + paceC;
+      });
+    }
+  }
+  const first = reveal ? items.slice(0, 1) : items;
+  return {
+    ...base,
+    effect: 'none',
+    items,
+    panel: { start: 0, len: 0 },
+    enterEnd: Math.max(0, ...first.map(endOf)),
+    revealEnds: revealEndsOf(items, endOf),
+  };
+}
+
+/**
+ * An svg with `appear=fade|rise|pop|wipe` (draw plan 4.1): the block enters as a whole (item 0's
+ * effect, applied to the wrapper), and revealed parts fade in at their cues.
+ */
+function planSvgEntrance(effect: Effect, a: InfographicArgs): VisualPlan {
+  const { n, reveal, rf, S, base, revealEndsOf } = a;
+  const L = KIND_STYLE.svg!.len;
+  const len = L > S / 2 ? Math.max(2, Math.round(S / 2)) : L;
+  const d = effect === 'rise' ? DEFAULT_D : 0;
+  const items = Array.from({ length: n }, (_, i): ItemPlan => {
+    if (i === 0) return { start: 0, len, effect, d };
+    if (!reveal) return NONE_ITEM(0);
+    const at = rf[i]!;
+    if (at === Infinity) return NONE_ITEM(Infinity);
+    return {
+      start: at,
+      len: Math.max(0, Math.min(L, Math.floor((S - at) / 2))),
+      effect: 'fade',
+      d: 0,
+    };
+  });
+  return {
+    ...base,
+    effect,
+    items,
+    panel: { start: 0, len },
+    enterEnd: len,
+    revealEnds: revealEndsOf(items, (it) => it.start + it.len),
+  };
+}
+
+// ---------- drawing schedules (draw plan 5.2: the browser measures, these compute) ----------
+
+/** One thing drawn inside an svg part: a traced line, a fade (dashed, filled only, use), or text. */
+export interface PartTarget {
+  len: number;
+  kind: 'draw' | 'fade' | 'text';
+}
+
+/**
+ * When each target of a part draws, as frames [from, to] from the start of the part's tail (draw
+ * plan 4.2): traced lines one after another in document order, each for a share of the tail
+ * proportional to its length; text over the last 40%; fades over the whole tail. A part with no
+ * line fades everything over the whole tail. tailLen 0: every target done at 0.
+ */
+export function partSchedule(targets: PartTarget[], tailLen: number): [number, number][] {
+  const T = Math.max(0, tailLen);
+  const lines = targets.filter((t) => t.kind === 'draw');
+  const total = lines.reduce((s, t) => s + Math.max(0, t.len), 0);
+  let at = 0;
+  return targets.map((t): [number, number] => {
+    if (lines.length === 0) return [0, T];
+    if (t.kind === 'text') return [T * 0.6, T];
+    if (t.kind === 'fade') return [0, T];
+    const share = total > 0 ? Math.max(0, t.len) / total : 1 / lines.length;
+    const from = at;
+    at += share * T;
+    return [from, Math.min(T, at)];
+  });
+}
+
+/** A box or a point in root coordinates (getBoundingClientRect, getScreenCTM). */
+export interface DiagramBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface DiagramUnit {
+  kind: 'node' | 'label' | 'cluster' | 'edge' | 'fade';
+  box?: DiagramBox;
+  /** An edge's ends. */
+  from?: { x: number; y: number };
+  to?: { x: number; y: number };
+  /** An edge's `data-id`, and a label's (the edge it names). */
+  edgeId?: string;
+}
+
+/** A diagram's flow direction from its source (draw plan 3.3): `graph|flowchart <dir>`, else `direction <dir>`, else TB. */
+export function diagramDirection(source: string): 'LR' | 'RL' | 'TB' | 'BT' {
+  // front matter, then %%{…}%% directives (one line or several) and %% comments
+  let text = source.replace(/^\s*---\r?\n[\s\S]*?\r?\n---[^\n]*\n/, '');
+  text = text.replace(/%%\{[\s\S]*?\}%%/g, '');
+  const body = text.split(/\r?\n/).filter((l) => !/^\s*%%/.test(l));
+  const norm = (d: string) => (d === 'TD' ? 'TB' : d) as 'LR' | 'RL' | 'TB' | 'BT';
+  const head = body.find((l) => l.trim() !== '') ?? '';
+  // a flowchart decides on its first line; a subgraph's direction is its own
+  if (/^\s*(?:graph|flowchart(?:-elk)?)\b/.test(head)) {
+    const g = /^\s*(?:graph|flowchart(?:-elk)?)\s+(LR|RL|TB|TD|BT)\b/.exec(head);
+    return g ? norm(g[1]!) : 'TB';
+  }
+  // state and class: a direction line at the top level (not inside a { … } block)
+  let depth = 0;
+  for (const l of body) {
+    const d = /^\s*direction\s+(LR|RL|TB|TD|BT)\s*$/.exec(l);
+    if (d && depth === 0) return norm(d[1]!);
+    depth += (l.match(/\{/g) ?? []).length - (l.match(/\}/g) ?? []).length;
+    if (depth < 0) depth = 0;
+  }
+  return 'TB';
+}
+
+/**
+ * When each unit of a diagram appears, as frames [from, to] from the start of the sweep (draw plan
+ * 3.3, 5.2). Units are projected on the flow axis and normalized to [0, 1] over the picture (units
+ * of no size are left out and shown from 0). Nodes and other faded units fade for DIAGRAM_FADE
+ * frames from their leading edge; edges are traced from their start's projection to their end's,
+ * at least DIAGRAM_FADE frames (an edge running back starts once both ends are there); a label
+ * fades in when its edge ends; clusters fade in from 0. T 0: everything shown at 0.
+ */
+export function diagramSchedule(
+  units: DiagramUnit[],
+  dir: 'LR' | 'RL' | 'TB' | 'BT',
+  T: number,
+): [number, number][] {
+  const F = DIAGRAM_FADE;
+  if (T <= 0) return units.map(() => [0, 0]);
+  const axis = (x: number, y: number) =>
+    dir === 'LR' ? x : dir === 'RL' ? -x : dir === 'TB' ? y : -y;
+  const lead = (b: DiagramBox) => Math.min(axis(b.x, b.y), axis(b.x + b.w, b.y + b.h));
+  const back = (b: DiagramBox) => Math.max(axis(b.x, b.y), axis(b.x + b.w, b.y + b.h));
+  const sized = (b?: DiagramBox) => !!b && (b.w > 0 || b.h > 0);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const u of units) {
+    if (u.kind === 'edge' && u.from && u.to) {
+      for (const p of [u.from, u.to]) {
+        lo = Math.min(lo, axis(p.x, p.y));
+        hi = Math.max(hi, axis(p.x, p.y));
+      }
+    } else if (sized(u.box)) {
+      lo = Math.min(lo, lead(u.box!));
+      hi = Math.max(hi, back(u.box!));
+    }
+  }
+  const norm = (v: number) => (hi > lo ? Math.min(1, Math.max(0, (v - lo) / (hi - lo))) : 0);
+  const span = Math.max(0, T - F);
+  const at = (p: number) => Math.round(p * span);
+  const fade = (p: number): [number, number] => [at(p), at(p) + F];
+  const edges = new Map<string, [number, number]>();
+  const out: ([number, number] | undefined)[] = units.map((u) => {
+    if (u.kind !== 'edge') return undefined;
+    if (!u.from || !u.to) return [0, Math.min(T, F)];
+    const a = norm(axis(u.from.x, u.from.y));
+    const b = norm(axis(u.to.x, u.to.y));
+    const [s, e] = b < a ? [a, Math.min(1, a + 0.15)] : [a, b];
+    let from = at(s);
+    let to = Math.max(at(e), from + F);
+    if (to > T) {
+      to = T;
+      from = Math.max(0, T - F);
+    }
+    const r: [number, number] = [from, to];
+    if (u.edgeId !== undefined) edges.set(u.edgeId, r);
+    return r;
+  });
+  return units.map((u, k): [number, number] => {
+    if (out[k]) return out[k];
+    if (u.kind === 'cluster') return [0, Math.min(T, F)];
+    if (u.kind === 'label' && u.edgeId !== undefined && edges.has(u.edgeId)) {
+      const s = Math.min(edges.get(u.edgeId)![1], span);
+      return [s, Math.min(T, s + F)];
+    }
+    if (!sized(u.box)) return [0, 0];
+    const [a, b] = fade(norm(lead(u.box!)));
+    return [a, Math.min(T, b)];
+  });
 }
 
 /** split's picture: a fade with `appear=auto`, else the block's effect (motion plan 3.4). */
@@ -1201,4 +1524,278 @@ export function pulseScale(frame: number, cueFrames: number[]): number {
     if (s >= 0 && s < 1) scale = Math.max(scale, 1 + 0.03 * Math.sin(Math.PI * s));
   }
   return scale;
+}
+
+// ---------- explain-while-drawing, frame by frame (draw plan 4.2; remotion/draw.tsx writes these) ----------
+
+/** Properties the drawing writes inline; every other value is the element's own. */
+export const MANAGED = [
+  'stroke-dasharray',
+  'stroke-dashoffset',
+  'marker-start',
+  'marker-mid',
+  'marker-end',
+  'opacity',
+  'fill-opacity',
+  'stroke-opacity',
+  'stroke',
+  'stroke-width',
+] as const;
+export type Managed = (typeof MANAGED)[number];
+/** Values to write; a property left out goes back to the element's own inline value. */
+export type Values = Partial<Record<Managed, string>>;
+
+/** The parts of an inline style (CSSStyleDeclaration) the drawing reads and writes. */
+export interface InlineStyle {
+  getPropertyValue(p: string): string;
+  getPropertyPriority(p: string): string;
+  setProperty(p: string, v: string, priority?: string): void;
+  removeProperty(p: string): string;
+}
+
+/**
+ * An element's own inline values (and priorities) of `props`, taken before the drawing writes
+ * any (draw plan 4.2). Self-contained: the browser test runs this very function's source.
+ */
+export function holdStyle(style: InlineStyle, props: readonly string[]): [string, string][] {
+  return props.map((p) => [style.getPropertyValue(p), style.getPropertyPriority(p)]);
+}
+
+/**
+ * Writes the values in force (important: over mermaid's classDef `!important`) and puts the
+ * element's own inline value back for every other property (removed when it had none), so a
+ * drawn element ends as it began. Self-contained, like holdStyle.
+ */
+export function writeStyle(
+  style: InlineStyle,
+  props: readonly string[],
+  orig: [string, string][],
+  v: Partial<Record<string, string>> | undefined,
+): void {
+  props.forEach((p, i) => {
+    const x = v ? v[p] : undefined;
+    if (x !== undefined) style.setProperty(p, x, 'important');
+    else {
+      const o = orig[i]!;
+      if (o[0]) style.setProperty(p, o[0], o[1]);
+      else style.removeProperty(p);
+    }
+  });
+}
+
+/** An element's computed look before the drawing touched it. */
+export interface Base {
+  opacity: number;
+  fillOpacity: number;
+  /** Computed stroke (`rgb(…)`, `url(…)` or `none`). */
+  stroke: string;
+  hasStroke: boolean;
+  hasFill: boolean;
+  /** Any marker-start|mid|end. */
+  markers: boolean;
+  /** A computed stroke-dasharray other than none. */
+  dashed: boolean;
+}
+
+/** A target of a `:::svg` part: a line traced, a shape or `use` faded, a text faded late. */
+export interface SvgLeaf {
+  base: Base;
+  kind: 'draw' | 'fade' | 'text';
+  /** getTotalLength() (draw targets). */
+  len: number;
+}
+export interface SvgPart {
+  base: Base;
+  leaves: SvgLeaf[];
+  /** The part is itself a leaf (a shape, text or use at the top): its index in leaves, else -1. */
+  self: number;
+}
+
+/** A highlight in force: parts lo..hi (0-based), t its 0..1 progress. */
+export interface Highlight {
+  lo: number;
+  hi: number;
+  t: number;
+  /** The highlight it follows (parts lo..hi) and how far that one had dimmed the rest (0..1). */
+  prev?: { lo: number; hi: number; dim: number };
+}
+
+type CueLike = { frame: number; attrs: Record<string, string | undefined> };
+
+/** The `part=` cue in force at `frame` (the latest naming a part; it holds until the next). */
+export function activePart(
+  cues: CueLike[],
+  names: (string | undefined)[],
+  frame: number,
+): Highlight | null {
+  const hits = cues
+    .map((c, k) => ({ frame: c.frame, k, r: partRange(c.attrs.part, names) }))
+    .filter(
+      (h): h is { frame: number; k: number; r: [number, number] } => !!h.r && h.frame <= frame,
+    )
+    .sort((a, b) => a.frame - b.frame || a.k - b.k);
+  const best = hits.at(-1);
+  if (!best) return null;
+  const t = (at: number, from: number) => Math.min(1, Math.max(0, (at - from) / HL_FRAMES));
+  const out: Highlight = { lo: best.r[0], hi: best.r[1], t: t(frame, best.frame) };
+  const before = hits.at(-2);
+  // how dim the rest was when this cue came (from the first highlight on)
+  if (before) out.prev = { lo: before.r[0], hi: before.r[1], dim: t(best.frame, hits[0]!.frame) };
+  return out;
+}
+
+const num = (x: number) => String(Math.round(x * 1e4) / 1e4);
+
+/**
+ * A traced line at progress p (0 < p < 1): dashed to its drawn length, markers off until it
+ * ends, its fill fading in over the last quarter (fillP).
+ */
+function traced(base: Base, len: number, p: number, fillP: number): Values {
+  const v: Values = {
+    'stroke-dasharray': `${num(len)} ${num(len)}`,
+    'stroke-dashoffset': num(len * (1 - p)),
+  };
+  if (base.markers) v['marker-start'] = v['marker-mid'] = v['marker-end'] = 'none';
+  if (base.hasFill) v['fill-opacity'] = num(base.fillOpacity * fillP);
+  return v;
+}
+
+/** Can this computed stroke be mixed with the accent (a color, not a gradient)? */
+const isColor = (s: string) => s !== 'none' && !/^url\(/i.test(s.trim());
+
+/** A `:::svg` block entrance (fade|rise|pop|wipe: item 0 not drawn) on its wrapper; {} when drawn. */
+export function svgWrapper(items: (ItemPlan | undefined)[], frame: number): Style {
+  const first = items[0];
+  return first && !first.draw ? itemEnter(first, frame) : {};
+}
+
+/**
+ * The five theme colors a `:::svg` can name (draw plan 4.2): all defined, each one a color the
+ * page reads (`ok`), else the base theme's — an undefined or invalid var() would fall back to
+ * the parent's paint.
+ */
+export function svgThemeColors<K extends string>(
+  theme: Record<K, string>,
+  base: Record<K, string>,
+  keys: readonly K[],
+  ok: (v: string) => boolean,
+): Record<K, string> {
+  return Object.fromEntries(keys.map((k) => [k, ok(theme[k]) ? theme[k] : base[k]])) as Record<
+    K,
+    string
+  >;
+}
+
+export interface SvgFrame {
+  /** The block entrance on the wrapper (a `fade|rise|pop|wipe` svg's item 0). */
+  wrapper: Style;
+  /** Values per part root (null for a part that is itself a leaf: see leaves). */
+  roots: (Values | null)[];
+  leaves: (Values | null)[][];
+}
+
+/**
+ * A `:::svg` at `frame` (draw plan 4.1-4.2). A drawn part traces its targets over its tail
+ * (partSchedule); a part not drawn shows by its item (off: at once, reveal: at its cue). The
+ * highlight mixes the accent into stroked targets of lit parts and dims the other parts' roots.
+ */
+export function svgFrame(
+  parts: SvgPart[],
+  items: (ItemPlan | undefined)[],
+  frame: number,
+  hl: Highlight | null,
+  accent: string,
+  mix: (a: string, b: string, t: number) => string,
+): SvgFrame {
+  const wrapped = !!items[0] && !items[0].draw;
+  const wrapper = svgWrapper(items, frame);
+  const roots: (Values | null)[] = [];
+  const leaves: (Values | null)[][] = [];
+  parts.forEach((part, i) => {
+    const it = items[i];
+    const inHl = !!hl && i >= hl.lo && i <= hl.hi;
+    const was = !!hl?.prev && i >= hl.prev.lo && i <= hl.prev.hi;
+    // each part moves from its look under the previous highlight to the new one over HL_FRAMES
+    const from = !hl?.prev || was ? 1 : 1 - 0.6 * hl.prev.dim;
+    const dim = hl ? from + ((inHl ? 1 : 0.4) - from) * hl.t : 1;
+    const lit = !hl ? 0 : inHl ? (was ? 1 : hl.t) : was ? 1 - hl.t : 0;
+    const drawn = !!it?.draw && !!it.tail;
+    const show = drawn || (i === 0 && wrapped) ? 1 : Number(itemEnter(it, frame).opacity ?? 1);
+    const spans = drawn ? partSchedule(part.leaves, it.tail!.len) : null;
+    const s = drawn ? it.tail!.start : 0;
+    leaves.push(
+      part.leaves.map((l, k) => {
+        const v: Values = {};
+        let f = 1;
+        if (spans) {
+          const [a, b] = spans[k]!;
+          const p = progress(frame, s + a, b - a);
+          if (p <= 0) f = 0;
+          else if (p < 1) {
+            if (l.kind === 'draw')
+              Object.assign(
+                v,
+                traced(l.base, l.len, p, progress(frame, s + a + 0.75 * (b - a), 0.25 * (b - a))),
+              );
+            else f = p;
+          }
+        }
+        if (k === part.self) f *= dim * show;
+        if (f !== 1) v.opacity = num(l.base.opacity * f);
+        if (lit > 0 && l.base.hasStroke && isColor(l.base.stroke))
+          v.stroke = mix(l.base.stroke, accent, lit);
+        return Object.keys(v).length ? v : null;
+      }),
+    );
+    roots.push(
+      part.self < 0 && dim * show !== 1 ? { opacity: num(part.base.opacity * dim * show) } : null,
+    );
+  });
+  return { wrapper, roots, leaves };
+}
+
+/** A unit of a drawn diagram, as measured. */
+export interface DiagramShape extends DiagramUnit {
+  base: Base;
+  /** getTotalLength() of an edge or another traced line. */
+  len: number;
+  /** Faded instead of traced (a dotted or dashed mermaid edge, a dashed line). */
+  dashed: boolean;
+}
+
+/**
+ * A drawn diagram at `frame` (draw plan 3.3, 4.2): each unit by diagramSchedule over the item's
+ * tail; edges traced, the rest faded. `keep`: units a `node=` highlight lights (t its progress):
+ * the other nodes and edges dim (multiplied with their drawing).
+ */
+export function diagramFrame(
+  units: DiagramShape[],
+  dir: 'LR' | 'RL' | 'TB' | 'BT',
+  item: ItemPlan | undefined,
+  frame: number,
+  hl: { keep: Set<number>; t: number } | null,
+): (Values | null)[] {
+  const drawn = !!item?.draw && !!item.tail;
+  const spans = drawn ? diagramSchedule(units, dir, item.tail!.len) : null;
+  const s = drawn ? item.tail!.start : 0;
+  return units.map((u, k) => {
+    const v: Values = {};
+    let f = 1;
+    if (spans) {
+      const [a, b] = spans[k]!;
+      const p = progress(frame, s + a, b - a);
+      if (p <= 0) f = 0;
+      else if (p < 1) {
+        if (u.kind === 'edge' && !u.dashed && u.len > 0)
+          Object.assign(
+            v,
+            traced(u.base, u.len, p, progress(frame, s + a + 0.75 * (b - a), 0.25 * (b - a))),
+          );
+        else f = p;
+      }
+    }
+    if (hl && (u.kind === 'node' || u.kind === 'edge') && !hl.keep.has(k)) f *= 1 - 0.6 * hl.t;
+    if (f !== 1) v.opacity = num(u.base.opacity * f);
+    return Object.keys(v).length ? v : null;
+  });
 }

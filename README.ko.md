@@ -215,7 +215,7 @@ sha256)이 들어가고, 그림이 없는 face가 있으면 `null`입니다. 단
 비주얼: `::title`, `::image`(확대, circle / box / highlight / spotlight / arrow 표시, 이미지 전환,
 느린 Ken Burns 이동), `:::bullets`, `:::code`(줄 강조), `:::table`(행 강조), `:::chart`(막대·세로 막대·꺾은선·원), `:::stat`(세어 올라가는 숫자), `:::steps`(단계),
 `:::compare`(2–3열), `:::gallery`, `:::quote`, `:::markdown`, `:::split`(이미지 + 텍스트),
-`:::diagram`(mermaid), `::video`.
+`:::diagram`(mermaid), `:::svg`(설명하며 그리는 그림), `::video`.
 내레이션이 있는데 첫 비주얼이 없거나 라벨 없는 `::title`인 장면(내레이션이 빈 배경 위에서 시작)에는
 스크립트를 읽는 모든 명령이 `no-visual` 경고를 냅니다. 종료 코드는 바뀌지 않습니다. 화면을 다 채우지 않는
 이미지(16:9 안의 세로·정사각 그림)는 Ken Burns 이동까지 포함해 아래쪽 자막 위에 그립니다. `::video`와
@@ -235,6 +235,11 @@ split, stat, steps에 `reveal=cue`를 붙이면 각 항목이 그 항목을 강�
 `:::steps`는 번호 붙은 단계를 선으로 잇습니다. `:::chart{type=column|line|pie}`로 막대 그래프 외에 세로 막대,
 꺾은선, 원 그래프를 그립니다. 모두 `reveal=cue`를 쓸 수 있습니다. 전에는 `type=`이 무시되었으므로 이미
 `type=pie`라고 쓴 차트는 이제 원 그래프로 그려집니다.
+그리며 설명(0.16): `:::svg`에 SVG 그림을 쓰면 맨 위 부분들이 차례로 그려집니다(선을 따라 그린 뒤 채움과
+글자). `part=box` cue는 그 부분을 강조하고, `reveal=cue`이면 그 말에서 그립니다. SVG는 엄격한 허용 목록과
+렌더 예산으로 검사합니다(style·script·외부 참조·필터 없음, `use`는 `<defs>` 안만). `:::diagram{appear=draw}`는
+mermaid 도식을 흐름 방향으로 쓸어가며 그리고, 이 속성이 없으면 전과 같습니다. 썸네일은 이제 그리는 중인 부분·
+세어 올리기·꺾은선·원 그리기가 끝나기를 기다리므로, 0.15의 `reveal=cue` 인포그래픽은 썸네일 프레임이 늦어질 수 있습니다.
 소리: 말할 때 자동으로 작아지는 배경 음악, 합성 효과음(`sfx: auto`), 장면 페이드.
 모양: `theme: light | dark`, 모서리 로고, `subtitleStyle`(크기, 위치, 색, 폰트).
 

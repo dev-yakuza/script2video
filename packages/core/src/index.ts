@@ -174,11 +174,13 @@ export { lintActing, sidesOf } from './lint-acting.js';
 export {
   characterModeFor,
   lintReveals,
+  lintSvgs,
   lintVisuals,
   sceneHasVisual,
   visualCues,
 } from './lint-visual.js';
-export { highlightsItem, itemCount, lineRange, revealTarget } from './reveal.js';
+export { highlightsItem, itemCount, lineRange, partRange, revealTarget } from './reveal.js';
+export { scanSvg, type ScannedSvg, type SvgScan, type SvgIssue } from './svg.js';
 export {
   FACE_HOLD_S,
   FADE_S,

@@ -47,6 +47,7 @@ import {
   TableVisual,
   TitleVisual,
 } from './visuals';
+import { DiagramDraw, SvgVisual } from './draw';
 
 /**
  * Dip to the background color over the first and last frames of a scene. Each scene is its own
@@ -264,6 +265,14 @@ const SceneComp: React.FC<SceneProps> = ({
                       />
                     ) : visual.type === 'markdown' ? (
                       <MarkdownVisual md={visual.md ?? []} cues={segCues} fontFamily={fontFamily} />
+                    ) : visual.type === 'diagram' && visual.attrs.appear === 'draw' ? (
+                      <DiagramDraw
+                        code={visual.body ?? ''}
+                        cues={segCues}
+                        fontFamily={fontFamily}
+                      />
+                    ) : visual.type === 'svg' && visual.svg ? (
+                      <SvgVisual svg={visual.svg} cues={segCues} fontFamily={fontFamily} />
                     ) : visual.type === 'diagram' ? (
                       <DiagramVisual
                         code={visual.body ?? ''}

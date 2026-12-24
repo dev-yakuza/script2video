@@ -702,13 +702,22 @@ describe('planCrossfade and planScene', () => {
 
 describe('reveal targets: the same answers as core (shared cases)', () => {
   const table = targets as unknown as {
-    cases: { kind: string; attrs: Record<string, string>; target: number | null; lit: number[] }[];
+    cases: {
+      kind: string;
+      attrs: Record<string, string>;
+      names?: (string | null)[];
+      target: number | null;
+      lit: number[];
+    }[];
   };
   it.each(table.cases.map((c) => [`${c.kind} ${JSON.stringify(c.attrs)}`, c] as const))(
     '%s',
     (_, c) => {
-      expect(revealTarget(c.kind, c.attrs)).toBe(c.target);
-      expect([0, 1, 2, 3, 4].filter((i) => highlightsItem(c.kind, c.attrs, i))).toEqual(c.lit);
+      const names = c.names?.map((x) => x ?? undefined);
+      expect(revealTarget(c.kind, c.attrs, names)).toBe(c.target);
+      expect([0, 1, 2, 3, 4].filter((i) => highlightsItem(c.kind, c.attrs, i, names))).toEqual(
+        c.lit,
+      );
     },
   );
 

@@ -74,6 +74,10 @@ export const DIRECTIVES: Record<
   },
   steps: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
   diagram: { placement: 'container', attrs: { appear: 'presentation' } },
+  svg: {
+    placement: 'container',
+    attrs: { appear: 'presentation', reveal: 'presentation', pace: 'presentation' },
+  },
   quote: { placement: 'container', attrs: { by: 'text', appear: 'presentation' } },
   compare: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
   gallery: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
@@ -93,6 +97,7 @@ export const DIRECTIVES: Record<
       line: 'presentation',
       highlight: 'presentation',
       node: 'presentation',
+      part: 'presentation',
       show: 'asset',
     },
   },
@@ -582,6 +587,9 @@ function visualContent(v: Visual): unknown {
       return { md: mdOf(v.md), captions: v.images?.map((im) => t(im.caption) ?? '') };
     case 'markdown':
       return { md: mdOf(v.md) };
+    case 'svg':
+      // draw plan 5.1: the checked picture without the id prefix (stable when blocks move)
+      return { viewBox: v.svg?.viewBox, parts: v.svg?.parts, canon: v.svg?.canon };
     default:
       return { body: t(v.body) };
   }
@@ -599,6 +607,9 @@ function visualScreenText(v: Visual, push: (attr: string, s: string) => void) {
     case 'quote':
       v.items?.forEach((s) => push('text', s));
       if (v.attrs.by) push('by', v.attrs.by);
+      break;
+    case 'svg':
+      v.svg?.texts.forEach((s) => push('text', s));
       break;
     case 'table':
     case 'chart':

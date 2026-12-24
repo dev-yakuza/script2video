@@ -4,8 +4,8 @@
  */
 
 import type { Diagnostic } from './diagnostics.js';
-import { itemCount, revealTarget } from './reveal.js';
-import { REVEAL_KINDS, type Cue, type Scene, type Script, type Visual } from './schema.js';
+import { itemCount, partRange, revealTarget } from './reveal.js';
+import { REVEAL_KINDS, themeOf, type Cue, type Scene, type Script, type Visual } from './schema.js';
 import { castsIn, outputScenes } from './stage.js';
 
 /**
@@ -70,6 +70,60 @@ export function visualCues(scene: Scene): { visual: Visual; cues: Cue[] }[] {
   return out;
 }
 
+const partNames = (v: Visual) => v.svg?.parts.map((p) => p.id) ?? [];
+
+/**
+ * `svg-part` and `svg-color` (draw plan 3.1): per output, cue `part=` values that name no part of
+ * the svg they point at (ignored when drawn), and pictures that keep the default black fill on a
+ * dark theme.
+ */
+export function lintSvgs(script: Script): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const seen = new Set<string>();
+  const push = (d: Diagnostic) => {
+    const k = `${d.code}\u0000${d.line}\u0000${d.message}`;
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(d);
+    }
+  };
+  for (const name of Object.keys(script.meta.outputs))
+    for (const scene of outputScenes(script, name))
+      for (const { visual, cues } of visualCues(scene)) {
+        for (const c of cues) {
+          if (c.attrs.part === undefined) continue;
+          if (visual.type !== 'svg') {
+            push({
+              severity: 'warning',
+              code: 'svg-part',
+              message: `scene ${scene.id}: cue part=${c.attrs.part} points at a :::${visual.type}, not an :::svg — ignored`,
+              line: visual.line,
+            });
+            continue;
+          }
+          if (partRange(c.attrs.part, partNames(visual)) === null)
+            push({
+              severity: 'warning',
+              code: 'svg-part',
+              message: `scene ${scene.id}: cue part=${c.attrs.part} names no part of the svg (ids: ${partNames(visual).filter(Boolean).join(', ') || 'none'}; numbers 1-${itemCount(visual)}) — ignored`,
+              line: visual.line,
+            });
+        }
+      }
+  for (const scene of script.scenes)
+    for (const b of scene.blocks) {
+      if (b.kind !== 'visual' || b.type !== 'svg' || !b.svg?.uncolored) continue;
+      if (themeOf(script.meta).base !== 'dark') continue;
+      push({
+        severity: 'warning',
+        code: 'svg-color',
+        message: `scene ${scene.id}: ${b.svg.uncolored} shape(s) of the svg have no fill or stroke and draw black on the dark theme — give them fill="var(--s2v-text)" or another color`,
+        line: b.line,
+      });
+    }
+  return out;
+}
+
 /**
  * `reveal-no-cue` / `reveal-unreached` (motion plan 5): per output, a `reveal=cue` block whose
  * items never all appear. Item 0 shows from the start; item i appears at the first cue pointing
@@ -85,10 +139,10 @@ export function lintReveals(script: Script): Diagnostic[] {
         const n = itemCount(visual);
         if (n <= 1) continue;
         const targets = cues
-          .map((c) => revealTarget(visual.type, c.attrs))
+          .map((c) => revealTarget(visual.type, c.attrs, partNames(visual)))
           .filter((t): t is number => t !== null);
         const rows = visual.type === 'table' || visual.type === 'chart';
-        const attr = rows ? 'row' : 'highlight';
+        const attr = rows ? 'row' : visual.type === 'svg' ? 'part' : 'highlight';
         if (targets.length === 0) {
           out.push({
             severity: 'warning',
@@ -101,7 +155,7 @@ export function lintReveals(script: Script): Diagnostic[] {
         const reached = Math.max(...targets);
         if (reached >= n - 1) continue;
         const missing = Array.from({ length: n - 1 - reached }, (_, k) =>
-          rows ? reached + k + 2 : reached + k + 1,
+          rows || visual.type === 'svg' ? reached + k + 2 : reached + k + 1,
         );
         out.push({
           severity: 'warning',
