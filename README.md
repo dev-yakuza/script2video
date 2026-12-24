@@ -9,7 +9,8 @@ Write a Markdown script, get a narrated explainer video — in Korean, English o
 **Samples** (all assets CC0, made for this project): `videos/sample-ko` (Korean presenter +
 dialogue line), `videos/sample-dialogue-ko` (two characters, reactions, sound effects),
 `videos/sample-en` (English, dark theme, chart and comparison),
-`videos/sample-infographic-ko` (counting numbers, steps, line and pie charts).
+`videos/sample-infographic-ko` (counting numbers, steps, line and pie charts),
+`videos/sample-draw-ko` (an SVG picture and a flowchart drawn as they are explained).
 
 ## License notes (read before using at work)
 

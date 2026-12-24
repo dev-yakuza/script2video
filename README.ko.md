@@ -8,7 +8,8 @@ Markdown 대본을 쓰면 내레이션이 들어간 설명 영상이 만들어�
 
 **샘플** (모든 에셋은 이 프로젝트용으로 만든 CC0): `videos/sample-ko`(한국어 진행자 + 대화 한 줄),
 `videos/sample-dialogue-ko`(캐릭터 두 명, 반응, 효과음), `videos/sample-en`(영어, 다크 테마, 차트와 비교),
-`videos/sample-infographic-ko`(세어 올라가는 숫자, 단계, 꺾은선·원 그래프).
+`videos/sample-infographic-ko`(세어 올라가는 숫자, 단계, 꺾은선·원 그래프),
+`videos/sample-draw-ko`(설명하며 그리는 SVG와 흐름도).
 
 ## 라이선스 안내 (업무에 쓰기 전에 읽어 주세요)
 

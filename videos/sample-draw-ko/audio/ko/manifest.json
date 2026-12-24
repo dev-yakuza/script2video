@@ -1,0 +1,956 @@
+{
+  "version": 1,
+  "lang": "ko",
+  "entries": {
+    "0706b25b5105697b1e4a7e8c": {
+      "src": "0706b25b5105697b1e4a7e8c.wav",
+      "duration": 3.3143,
+      "words": [
+        {
+          "text": "웹",
+          "start": 0,
+          "end": 0.24
+        },
+        {
+          "text": "페이지",
+          "start": 0.24,
+          "end": 0.64
+        },
+        {
+          "text": "를",
+          "start": 0.64,
+          "end": 0.8
+        },
+        {
+          "text": "열면",
+          "start": 0.8,
+          "end": 1.44
+        },
+        {
+          "text": "브라우저",
+          "start": 1.68,
+          "end": 2.16
+        },
+        {
+          "text": "가",
+          "start": 2.16,
+          "end": 2.24
+        },
+        {
+          "text": "먼저",
+          "start": 2.24,
+          "end": 2.56
+        },
+        {
+          "text": "움직입니다",
+          "start": 2.56,
+          "end": 3.28
+        }
+      ],
+      "heard": "웹 페이지를 열면 브라우저가 먼저 움직입니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "1718044510172306000",
+      "attempt": 0,
+      "pauseRemoved": 0.08,
+      "checks": [],
+      "f0": 227.7,
+      "ending": -0.2,
+      "sim": 0.9893,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "80e555f7ce40252feadff854",
+      "pickKey": "26a0a7f4349062dcf4651163",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 227.7,
+          "raw": null,
+          "ending": null,
+          "rate": 5.79
+        }
+      }
+    },
+    "9c4e7d252989932023ab9002": {
+      "src": "9c4e7d252989932023ab9002.wav",
+      "duration": 4.645,
+      "words": [
+        {
+          "text": "브라우저",
+          "start": 0,
+          "end": 0.56
+        },
+        {
+          "text": "는",
+          "start": 0.56,
+          "end": 0.72
+        },
+        {
+          "text": "요청",
+          "start": 0.8,
+          "end": 1.2
+        },
+        {
+          "text": "을",
+          "start": 1.2,
+          "end": 1.28
+        },
+        {
+          "text": "보내",
+          "start": 1.28,
+          "end": 1.6
+        },
+        {
+          "text": "고",
+          "start": 1.6,
+          "end": 2.24
+        },
+        {
+          "text": "서버",
+          "start": 2.56,
+          "end": 2.96
+        },
+        {
+          "text": "가",
+          "start": 2.96,
+          "end": 3.2
+        },
+        {
+          "text": "파일",
+          "start": 3.44,
+          "end": 3.76
+        },
+        {
+          "text": "을",
+          "start": 3.76,
+          "end": 3.84
+        },
+        {
+          "text": "돌려",
+          "start": 3.84,
+          "end": 4.16
+        },
+        {
+          "text": "줍니다",
+          "start": 4.16,
+          "end": 4.56
+        }
+      ],
+      "heard": "브라우저는 요청을 보내고 서버가 파일을 돌려줍니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "5461669036670798000",
+      "attempt": 0,
+      "pauseRemoved": 0.2,
+      "checks": [],
+      "f0": 207.6,
+      "ending": -0.65,
+      "sim": 0.9907,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "afada60ad92ea6f4a4f589e0",
+      "pickKey": "3fa1a13e417defe2cf62f25e",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 207.6,
+          "raw": null,
+          "ending": null,
+          "rate": 4.82
+        }
+      }
+    },
+    "43d2bf95cd66a1406370c773": {
+      "src": "43d2bf95cd66a1406370c773.wav",
+      "duration": 3.1273,
+      "words": [
+        {
+          "text": "그런데",
+          "start": 0,
+          "end": 0.8
+        },
+        {
+          "text": "같은",
+          "start": 1.12,
+          "end": 1.52
+        },
+        {
+          "text": "파일",
+          "start": 1.52,
+          "end": 1.76
+        },
+        {
+          "text": "을",
+          "start": 1.76,
+          "end": 1.84
+        },
+        {
+          "text": "매번",
+          "start": 1.84,
+          "end": 2.24
+        },
+        {
+          "text": "받아야",
+          "start": 2.24,
+          "end": 2.64
+        },
+        {
+          "text": "할까요",
+          "start": 2.64,
+          "end": 3.12
+        }
+      ],
+      "heard": "그런데 같은 파일을 매번 받아야 할까요?",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "512097592677344450",
+      "attempt": 0,
+      "pauseRemoved": 0.04,
+      "checks": [],
+      "f0": 221.2,
+      "ending": -0.7,
+      "sim": 0.9855,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "ca1198358fee539bd66b5c63",
+      "pickKey": "ff53655349aa1fcaa50e5949",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 221.2,
+          "raw": null,
+          "ending": null,
+          "rate": 5.13
+        }
+      }
+    },
+    "843d449e1c90f5a39f6dbfa8": {
+      "src": "843d449e1c90f5a39f6dbfa8.wav",
+      "duration": 3.3207,
+      "words": [
+        {
+          "text": "캐시는",
+          "start": 0,
+          "end": 0.48
+        },
+        {
+          "text": "한",
+          "start": 0.48,
+          "end": 0.64
+        },
+        {
+          "text": "번",
+          "start": 0.64,
+          "end": 0.8
+        },
+        {
+          "text": "받은",
+          "start": 0.8,
+          "end": 1.04
+        },
+        {
+          "text": "파일",
+          "start": 1.04,
+          "end": 1.36
+        },
+        {
+          "text": "을",
+          "start": 1.36,
+          "end": 1.6
+        },
+        {
+          "text": "브라우저",
+          "start": 1.6,
+          "end": 2.08
+        },
+        {
+          "text": "가까이",
+          "start": 2.08,
+          "end": 2.56
+        },
+        {
+          "text": "에",
+          "start": 2.56,
+          "end": 2.64
+        },
+        {
+          "text": "보관",
+          "start": 2.64,
+          "end": 2.96
+        },
+        {
+          "text": "합니다",
+          "start": 2.96,
+          "end": 3.28
+        }
+      ],
+      "heard": "캐시는 한 번 받은 파일을 브라우저 가까이에 보관합니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "6064213861484860000",
+      "attempt": 0,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 238.4,
+      "ending": -2.2,
+      "sim": 0.9897,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "26a605dcfd1e575b6cd4c5ed",
+      "pickKey": "3d15352078680693f7fa2868",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 238.4,
+          "raw": null,
+          "ending": null,
+          "rate": 7.01
+        }
+      }
+    },
+    "f597c29814d979ba646794c4": {
+      "src": "f597c29814d979ba646794c4.wav",
+      "duration": 2.995,
+      "words": [
+        {
+          "text": "다음",
+          "start": 0.09999999999999998,
+          "end": 0.5000000000000001
+        },
+        {
+          "text": "요청",
+          "start": 0.5000000000000001,
+          "end": 0.82
+        },
+        {
+          "text": "은",
+          "start": 0.82,
+          "end": 1.1400000000000001
+        },
+        {
+          "text": "먼저",
+          "start": 1.2999999999999998,
+          "end": 1.62
+        },
+        {
+          "text": "캐시를",
+          "start": 1.62,
+          "end": 2.1799999999999997
+        },
+        {
+          "text": "들여다",
+          "start": 2.1799999999999997,
+          "end": 2.58
+        },
+        {
+          "text": "봅니다",
+          "start": 2.58,
+          "end": 2.98
+        }
+      ],
+      "heard": "다음 요청은 먼저 캐시를 들여다봅니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "8821693554668307000",
+      "attempt": 0,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 207,
+      "ending": 0.9,
+      "sim": 0.9878,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "abe359cfc858911054777f93",
+      "pickKey": "07482420cdc46e5ef30d2f3d",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 207,
+          "raw": null,
+          "ending": null,
+          "rate": 5.56
+        }
+      },
+      "crop": {
+        "from": 0.62,
+        "to": 3.615
+      }
+    },
+    "7a499586f6f13387298913de": {
+      "src": "7a499586f6f13387298913de.wav",
+      "duration": 2.5148,
+      "words": [
+        {
+          "text": "거기",
+          "start": 0,
+          "end": 0.4
+        },
+        {
+          "text": "없을",
+          "start": 0.4,
+          "end": 0.8
+        },
+        {
+          "text": "때만",
+          "start": 0.8,
+          "end": 1.28
+        },
+        {
+          "text": "서버",
+          "start": 1.28,
+          "end": 1.68
+        },
+        {
+          "text": "까지",
+          "start": 1.68,
+          "end": 1.92
+        },
+        {
+          "text": "갑니다",
+          "start": 1.92,
+          "end": 2.48
+        }
+      ],
+      "heard": "거기 없을 때만 서버까지 갑니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "1644557355033745400",
+      "attempt": 0,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 230.3,
+      "ending": -3.2,
+      "sim": 0.9879,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "cafed38a426d39e7613f4ef7",
+      "pickKey": "1c7bb2d5c1b23e7ab98a1613",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 230.3,
+          "raw": null,
+          "ending": null,
+          "rate": 5.24
+        }
+      }
+    },
+    "cdc683d6bed2a6f00b12bb73": {
+      "src": "cdc683d6bed2a6f00b12bb73.wav",
+      "duration": 3.5589,
+      "words": [
+        {
+          "text": "브라우저",
+          "start": 0,
+          "end": 0.48
+        },
+        {
+          "text": "의",
+          "start": 0.48,
+          "end": 0.64
+        },
+        {
+          "text": "판단",
+          "start": 0.64,
+          "end": 1.12
+        },
+        {
+          "text": "은",
+          "start": 1.12,
+          "end": 1.52
+        },
+        {
+          "text": "왼쪽",
+          "start": 1.6,
+          "end": 2.08
+        },
+        {
+          "text": "에서",
+          "start": 2.08,
+          "end": 2.32
+        },
+        {
+          "text": "오른쪽",
+          "start": 2.32,
+          "end": 2.88
+        },
+        {
+          "text": "으로",
+          "start": 2.88,
+          "end": 2.96
+        },
+        {
+          "text": "흐릅니다",
+          "start": 2.96,
+          "end": 3.52
+        }
+      ],
+      "heard": "브라우저의 판단은 왼쪽에서 오른쪽으로 흐릅니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "1238781630405812200",
+      "attempt": 0,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 277.1,
+      "ending": -2.4,
+      "sim": 0.9871,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "26fc5e0ae83304249fab0fd7",
+      "pickKey": "9dd1100985167ac0af24c1b2",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 277.1,
+          "raw": null,
+          "ending": null,
+          "rate": 5.97
+        }
+      }
+    },
+    "64fb123e2ba8d93d240e7299": {
+      "src": "64fb123e2ba8d93d240e7299.wav",
+      "duration": 2.046,
+      "words": [
+        {
+          "text": "먼저",
+          "start": 0,
+          "end": 0.4
+        },
+        {
+          "text": "캐시에",
+          "start": 0.4,
+          "end": 0.88
+        },
+        {
+          "text": "있는지",
+          "start": 0.96,
+          "end": 1.28
+        },
+        {
+          "text": "봅니다",
+          "start": 1.28,
+          "end": 2
+        }
+      ],
+      "heard": "먼저 캐시에 있는지 봅니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "618877920147610400",
+      "attempt": 0,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 258.5,
+      "ending": -3.15,
+      "sim": 0.9815,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "66fedf1fd2d00ac7c9186777",
+      "pickKey": "541b855eaf7bc6f9aa883bb5",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 258.5,
+          "raw": null,
+          "ending": null,
+          "rate": 5.5
+        }
+      }
+    },
+    "49d0d3c56f8b2dd3d855496e": {
+      "src": "49d0d3c56f8b2dd3d855496e.wav",
+      "duration": 2.2617,
+      "words": [
+        {
+          "text": "있으면",
+          "start": 0.32,
+          "end": 0.56
+        },
+        {
+          "text": "아직",
+          "start": 0.56,
+          "end": 0.8
+        },
+        {
+          "text": "신선",
+          "start": 0.8,
+          "end": 1.2
+        },
+        {
+          "text": "한지",
+          "start": 1.2,
+          "end": 1.44
+        },
+        {
+          "text": "확인",
+          "start": 1.44,
+          "end": 1.76
+        },
+        {
+          "text": "합니다",
+          "start": 1.76,
+          "end": 2.24
+        }
+      ],
+      "heard": "있으면 아직 신선한지 확인합니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "1927580749308553000",
+      "attempt": 0,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 277.1,
+      "ending": -5.5,
+      "sim": 0.9816,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "ac438e27415bd7f3c065231b",
+      "pickKey": "177f8d469800dbdbdf225c29",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 277.1,
+          "raw": null,
+          "ending": null,
+          "rate": 7.29
+        }
+      }
+    },
+    "0a2a61296321a61a79fcff97": {
+      "src": "0a2a61296321a61a79fcff97.wav",
+      "duration": 7.1705,
+      "words": [
+        {
+          "text": "신선",
+          "start": 0,
+          "end": 0.48
+        },
+        {
+          "text": "하지",
+          "start": 0.48,
+          "end": 0.72
+        },
+        {
+          "text": "않으면",
+          "start": 0.72,
+          "end": 1.68
+        },
+        {
+          "text": "서버",
+          "start": 1.76,
+          "end": 2.16
+        },
+        {
+          "text": "에",
+          "start": 2.16,
+          "end": 2.24
+        },
+        {
+          "text": "짧게",
+          "start": 2.24,
+          "end": 2.64
+        },
+        {
+          "text": "물어보고",
+          "start": 2.64,
+          "end": 3.52
+        },
+        {
+          "text": "바뀌",
+          "start": 3.84,
+          "end": 4.24
+        },
+        {
+          "text": "지",
+          "start": 4.24,
+          "end": 4.32
+        },
+        {
+          "text": "않았다면",
+          "start": 4.32,
+          "end": 5.2
+        },
+        {
+          "text": "가진",
+          "start": 5.44,
+          "end": 5.84
+        },
+        {
+          "text": "파일",
+          "start": 5.84,
+          "end": 6.16
+        },
+        {
+          "text": "을",
+          "start": 6.16,
+          "end": 6.24
+        },
+        {
+          "text": "그대로",
+          "start": 6.24,
+          "end": 6.64
+        },
+        {
+          "text": "씁니다",
+          "start": 6.64,
+          "end": 7.12
+        }
+      ],
+      "heard": "신선하지 않으면 서버에 짧게 물어보고 바뀌지 않았다면 가진 파일을 그대로 씁니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "1396799793468237600",
+      "attempt": 0,
+      "pauseRemoved": 0.69,
+      "checks": [],
+      "f0": 221.2,
+      "ending": 0.75,
+      "sim": 0.9921,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "ab281cabf06bc739388032a7",
+      "pickKey": "077bb1b058eb1983583b6e6b",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 221.2,
+          "raw": null,
+          "ending": null,
+          "rate": 4.78
+        }
+      }
+    },
+    "4237b24ddc4b7543b9dfb416": {
+      "src": "4237b24ddc4b7543b9dfb416.wav",
+      "duration": 3.3186,
+      "words": [
+        {
+          "text": "캐시",
+          "start": 0,
+          "end": 0.32
+        },
+        {
+          "text": "덕분",
+          "start": 0.32,
+          "end": 0.72
+        },
+        {
+          "text": "에",
+          "start": 0.72,
+          "end": 1.12
+        },
+        {
+          "text": "두",
+          "start": 1.12,
+          "end": 1.28
+        },
+        {
+          "text": "번째",
+          "start": 1.28,
+          "end": 1.6
+        },
+        {
+          "text": "방문",
+          "start": 1.6,
+          "end": 1.92
+        },
+        {
+          "text": "은",
+          "start": 1.92,
+          "end": 2.16
+        },
+        {
+          "text": "훨씬",
+          "start": 2.16,
+          "end": 2.64
+        },
+        {
+          "text": "빠릅니다",
+          "start": 2.64,
+          "end": 3.28
+        }
+      ],
+      "heard": "캐시 덕분에 두 번째 방문은 훨씬 빠릅니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "7869577588192955000",
+      "attempt": 0,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 248.3,
+      "ending": 1.3,
+      "sim": 0.9892,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "04d0f415f4d433c155ecfd5c",
+      "pickKey": "00a60044603b658a3f995dfb",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 248.3,
+          "raw": null,
+          "ending": null,
+          "rate": 5.18
+        }
+      }
+    },
+    "5916e2bd9ac6784a60170a94": {
+      "src": "5916e2bd9ac6784a60170a94.wav",
+      "duration": 3.9414,
+      "words": [
+        {
+          "text": "오늘",
+          "start": 0,
+          "end": 0.32
+        },
+        {
+          "text": "은",
+          "start": 0.32,
+          "end": 0.64
+        },
+        {
+          "text": "그림",
+          "start": 0.72,
+          "end": 1.04
+        },
+        {
+          "text": "을",
+          "start": 1.04,
+          "end": 1.12
+        },
+        {
+          "text": "그리",
+          "start": 1.12,
+          "end": 1.36
+        },
+        {
+          "text": "면서",
+          "start": 1.36,
+          "end": 1.84
+        },
+        {
+          "text": "그",
+          "start": 2.16,
+          "end": 2.4
+        },
+        {
+          "text": "흐름",
+          "start": 2.4,
+          "end": 2.72
+        },
+        {
+          "text": "을",
+          "start": 2.72,
+          "end": 2.88
+        },
+        {
+          "text": "따라가",
+          "start": 2.88,
+          "end": 3.28
+        },
+        {
+          "text": "봤습니다",
+          "start": 3.28,
+          "end": 3.92
+        }
+      ],
+      "heard": "오늘은 그림을 그리면서 그 흐름을 따라가 봤습니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "4081893874023767000",
+      "attempt": 0,
+      "pauseRemoved": 0.26,
+      "checks": [],
+      "f0": 235.7,
+      "ending": -4.95,
+      "sim": 0.9875,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "cbb74f0c69f2181151cceb83",
+      "pickKey": "fd52d526ca9a6330fa0de30f",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 235.7,
+          "raw": null,
+          "ending": null,
+          "rate": 5.36
+        }
+      }
+    }
+  },
+  "sentences": {
+    "request:1:0": "0706b25b5105697b1e4a7e8c",
+    "request:1:1": "9c4e7d252989932023ab9002",
+    "request:1:2": "43d2bf95cd66a1406370c773",
+    "cache:1:0": "843d449e1c90f5a39f6dbfa8",
+    "cache:1:1": "f597c29814d979ba646794c4",
+    "cache:1:2": "7a499586f6f13387298913de",
+    "flow:1:0": "cdc683d6bed2a6f00b12bb73",
+    "flow:1:1": "64fb123e2ba8d93d240e7299",
+    "flow:1:2": "49d0d3c56f8b2dd3d855496e",
+    "flow:1:3": "0a2a61296321a61a79fcff97",
+    "summary:1:0": "4237b24ddc4b7543b9dfb416",
+    "summary:1:1": "5916e2bd9ac6784a60170a94"
+  },
+  "env": {
+    "tts": {
+      "id": "script2video-tts",
+      "wrapper_version": "0.4.0",
+      "lock_hash": "1833f658cbb515eb",
+      "models": {
+        "qwen3-tts-1.7b-customvoice": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+        "qwen3-tts-0.6b-customvoice": "85e237c12c027371202489a0ec509ded67b5e4b5",
+        "qwen3-tts-1.7b-voicedesign": "5ecdb67327fd37bb2e042aab12ff7391903235d3",
+        "qwen3-tts-1.7b-base": "fd4b254389122332181a7c3db7f27e918eec64e3",
+        "qwen3-asr-0.6b": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
+        "qwen3-forcedaligner-0.6b": "c7cbfc2048c462b0d63a45797104fc9db3ad62b7",
+        "supertonic-3": "3cadd1ee6394adea1bd021217a0e650ede09a323"
+      },
+      "loaded": [],
+      "device": "mps",
+      "torch": "2.14.1",
+      "transformers": "4.57.3",
+      "uptime_s": 7.1
+    },
+    "aligner": {
+      "id": "script2video-aligner",
+      "wrapper_version": "0.4.0",
+      "lock_hash": "fa35472df4f8f6d3",
+      "models": {
+        "qwen3-forcedaligner-0.6b": "c7cbfc2048c462b0d63a45797104fc9db3ad62b7",
+        "qwen3-asr-0.6b": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0"
+      },
+      "loaded": [],
+      "device": "mps",
+      "torch": "2.14.1",
+      "transformers": "4.57.6",
+      "uptime_s": 7.3
+    }
+  }
+}

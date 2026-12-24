@@ -8,7 +8,8 @@ Markdown で台本を書くと、ナレーション付きの解説動画がで�
 
 **サンプル**（素材はすべてこのプロジェクト用に作った CC0）: `videos/sample-ko`（韓国語の進行役 + 会話 1 行）、
 `videos/sample-dialogue-ko`（キャラクター 2 人、リアクション、効果音）、`videos/sample-en`（英語、ダークテーマ、チャートと比較）、
-`videos/sample-infographic-ko`（数え上がる数字、手順、折れ線・円グラフ）。
+`videos/sample-infographic-ko`（数え上がる数字、手順、折れ線・円グラフ）、
+`videos/sample-draw-ko`（説明しながら描く SVG とフローチャート）。
 
 ## ライセンスについて（業務で使う前にお読みください）
 
