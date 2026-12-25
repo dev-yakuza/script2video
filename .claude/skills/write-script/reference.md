@@ -148,6 +148,21 @@ flowchart LR
 `::thumbnail` is not shown in the video; render uses it for `<output>.<lang>.thumbnail.png`
 (otherwise a still of the first scene that shows a visual).
 
+`::video{gen="…"}` is a clip generated overnight instead of a file (optional; needs `s2v clip
+setup` on Apple silicon): write the prompt in English, describing one shot (subject, motion,
+camera, style), 2–5 `seconds=`. `from=assets/pic.png` animates that picture (keep its shape, e.g.
+a character waving); without it the clip comes from the text alone (scenery, objects). Give a
+`fallback=` picture for a text-only clip: until a clip is picked, a render shows it (or the `from=`
+picture), otherwise only the background. A clip is short: keep its scene short or add a visual
+after it (lint `clip-frozen`). Do not depict real people. After writing, run
+`s2v clip build <script> --dry-run` to see what it would make; the user runs the build and picks.
+
+```markdown
+::video{gen="Early morning city street after rain, slow dolly forward, photorealistic" seconds=5 fallback=assets/street.png}
+
+::video{gen="The character waves and smiles" from=assets/mina-front.png}
+```
+
 A visual stays on screen until the next one in the scene. Paragraphs after a visual are the
 narration shown over it. Every scene with narration needs a visual, and the first one (shown from
 the scene's start) must not be an empty `::title` (`::title[…]`, a card or an image; characters
