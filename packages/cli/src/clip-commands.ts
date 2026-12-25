@@ -329,6 +329,8 @@ export interface BuildOptions {
   /** Tests: a stand-in for run.py, and the free-space reader. */
   runClipFn?: typeof runClip;
   free?: (dir: string) => number | null;
+  /** Tests: start in low-memory mode or not (default: by this machine's RAM). */
+  lowRam?: boolean;
   /** Tests: whether the machine lock is still ours (default: stillHeld, or always with runClipFn). */
   held?: () => boolean;
 }
@@ -348,7 +350,10 @@ export async function clipBuild(
 ): Promise<BuildResult> {
   const scriptDir = resolve(scriptPath, '..');
   const lock = readVideogenLock(opts.repoRoot);
-  const plan = planBuild(script, scriptDir, opts.takes === undefined ? {} : { takes: opts.takes });
+  const plan = planBuild(script, scriptDir, {
+    ...(opts.takes === undefined ? {} : { takes: opts.takes }),
+    ...(opts.lowRam === undefined ? {} : { lowRam: opts.lowRam }),
+  });
   if (plan.noKey.length)
     throw new ExitError(
       `from= file not found: ${plan.noKey.map((r) => `${r.clipId} ${r.spec.from}`).join(', ')}`,

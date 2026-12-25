@@ -263,6 +263,7 @@ const build = (f: ReturnType<typeof folder>, runClipFn: typeof runClip, free = (
     log: quiet,
     runClipFn,
     free,
+    lowRam: false, // not this machine's RAM (CI runners have little)
   });
 
 describe('build', () => {

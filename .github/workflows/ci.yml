@@ -130,9 +130,9 @@ jobs:
       - name: generated video clips (stage E)
         run: |
           # a picked test clip (frame index in its luma) and a clip not picked yet (its fallback)
-          cp -R packages/cli/test/fixtures/clip "$RUNNER_TEMP/clip"
-          S2V_TTS=mock node packages/cli/dist/main.js render "$RUNNER_TEMP/clip/script.ko.md" --output youtube --out-dir "$RUNNER_TEMP/clip-out"
-          S2V_TTS=mock node packages/cli/dist/main.js timeline "$RUNNER_TEMP/clip/script.ko.md" > "$RUNNER_TEMP/clip-timeline.json"
+          cp -R packages/cli/test/fixtures/clip "$RUNNER_TEMP/gen-clip"
+          S2V_TTS=mock node packages/cli/dist/main.js render "$RUNNER_TEMP/gen-clip/script.ko.md" --output youtube --out-dir "$RUNNER_TEMP/clip-out"
+          S2V_TTS=mock node packages/cli/dist/main.js timeline "$RUNNER_TEMP/gen-clip/script.ko.md" > "$RUNNER_TEMP/clip-timeline.json"
           node scripts/check-clip-render.mjs "$RUNNER_TEMP/clip-out/youtube.ko.mp4" "$RUNNER_TEMP/clip-timeline.json"
           grep -q 'LTX-2.5' "$RUNNER_TEMP/clip-out/youtube.ko.description.md"
       - name: capture in a real browser (S5)
