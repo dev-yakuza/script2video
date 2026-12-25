@@ -202,6 +202,30 @@ export {
 } from './rhythm.js';
 export { unitHash } from './keys.js';
 export {
+  CLIP_ASPECTS,
+  CLIP_DEFAULTS,
+  CLIP_FITS,
+  CLIP_FPS,
+  CLIP_SIZES,
+  FRAME_PREP_VERSION,
+  SEED_MAX,
+  TAKES_MAX,
+  candidateSeed,
+  clipFrames,
+  genAttrsCheck,
+  genSpec,
+  genVideos,
+  isGenVideo,
+  normalPrompt,
+  pickKey,
+  promptNotEnglish,
+  promptSeed,
+  type ClipAspect,
+  type ClipFit,
+  type GenSpec,
+  type GenVideo,
+} from './clip.js';
+export {
   FIRST_TAKES,
   MAX_TAKES,
   NEIGHBOR_RATE_WEIGHT,

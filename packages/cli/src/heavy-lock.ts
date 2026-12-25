@@ -107,6 +107,15 @@ export function ownProcessStart(): string {
 /** This process holds the lock (itself or through its parent's token). */
 export const heldHere = (): boolean => held !== null;
 
+/** The token of the lock this process holds (taken or passed down), or null. */
+export const heldToken = (): string | null => held?.token ?? null;
+
+/** Still ours: the lock folder's owner has our token (a lock removed or replaced by hand is not). */
+export const stillHeld = (): boolean => {
+  const t = heldToken();
+  return t !== null && readHeavy()?.owner?.token === t;
+};
+
 /**
  * Take the machine lock for `kind` (at once or BusyError, exit 73). A second call in the same
  * process returns. `reentry: false` refuses a parent's token too (tts-server start).

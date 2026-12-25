@@ -1799,3 +1799,76 @@ export function diagramFrame(
     return Object.keys(v).length ? v : null;
   });
 }
+
+/** Frame rate of generated clips (videogen/run.py; `clip pick` refuses any other). */
+export const CLIP_FPS = 24;
+/** The slowest `fit=slow` plays a clip (plan 6): slower reads as a fault, not a mood. */
+export const CLIP_MIN_RATE = 0.6;
+/** `fit=` when the script names none (core CLIP_DEFAULTS.fit; a test holds them together). */
+export const CLIP_DEFAULT_FIT = 'slow';
+
+export interface FitPlan {
+  /** OffthreadVideo playbackRate. */
+  rate: number;
+  /** OffthreadVideo trimBefore, in composition frames. */
+  trimBefore: number;
+  /** First composition frame shown frozen; null when the clip plays to the end of the span. */
+  freezeAt: number | null;
+  /** The composition frame held from freezeAt on (freezeAt − 1). */
+  freezeFrame: number;
+  /** `fit=loop`: frames of one pass (Loop durationInFrames); null otherwise. */
+  loopFrames: number | null;
+}
+
+/**
+ * How a generated clip fills its span (videogen plan 6). Composition frame f shows source time
+ * `trimBefore/fps + f × rate / fps` (Remotion: trimBefore is in composition frames and is not
+ * scaled by playbackRate; a frame-match test holds this). The clip has `clipFrames` source
+ * frames at 24 fps, the last at (clipFrames − 1) / 24 s.
+ */
+export function fitPlan(o: {
+  spanFrames: number;
+  fps: number;
+  clipFrames: number;
+  startSec?: number;
+  fit?: string;
+}): FitPlan {
+  const { spanFrames, fps } = o;
+  const last = Math.max(0, (o.clipFrames - 1) / CLIP_FPS);
+  const trimBefore = Math.max(0, Math.round((o.startSec ?? 0) * fps));
+  const start = trimBefore / fps;
+  const usable = Math.max(1 / CLIP_FPS, last - start);
+  // frames 0 … span − 1 cover (span − 1) / fps seconds of source at rate 1
+  const spanSec = Math.max(1, spanFrames - 1) / fps;
+  const fit = o.fit ?? CLIP_DEFAULT_FIT;
+  const rate = fit === 'slow' && usable < spanSec ? Math.max(usable / spanSec, CLIP_MIN_RATE) : 1;
+  // composition frames whose source time stays within the clip: f ≤ usable × fps / rate
+  const playable = Math.floor((usable * fps) / rate + 1e-6) + 1;
+  if (fit === 'loop' && playable < spanFrames)
+    return { rate: 1, trimBefore, freezeAt: null, freezeFrame: 0, loopFrames: playable };
+  const freezeAt = playable < spanFrames ? playable : null;
+  return { rate, trimBefore, freezeAt, freezeFrame: Math.max(0, playable - 1), loopFrames: null };
+}
+
+/**
+ * What a `::video` draws: `plain` (src=, a file), `picked` (a generated clip, fitted), `fallback`
+ * (its still picture), `blank` (the background: a generated video with neither, or one the cli did
+ * not resolve).
+ */
+export function videoMode(attrs: {
+  src?: string;
+  gen?: string;
+  clipState?: string;
+  clipFallback?: string;
+}): 'plain' | 'picked' | 'fallback' | 'blank' {
+  if (attrs.clipState === 'picked' && attrs.src) return 'picked';
+  if (attrs.clipState === 'fallback' && attrs.clipFallback) return 'fallback';
+  if (attrs.clipState !== undefined || attrs.gen !== undefined) return 'blank';
+  return attrs.src ? 'plain' : 'blank';
+}
+
+/** Scale of a still picture (fallback, or a clip after it froze): 1.00 → 1.04 over `frames`. */
+export function stillZoom(frame: number, frames: number): number {
+  if (frames <= 0) return 1;
+  return 1 + 0.04 * Math.min(1, Math.max(0, frame / frames));
+}

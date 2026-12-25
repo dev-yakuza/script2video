@@ -14,7 +14,7 @@ vi.mock('@script2video/renderer-remotion', async (orig) => ({
     return Promise.reject(new Error('rendered'));
   },
 }));
-const { thumbnailTarget, writeThumbnail } = await import('../src/publish.js');
+const { thumbnailTarget, timelineShowsClip, writeThumbnail } = await import('../src/publish.js');
 
 type Visual = TimelineScene['visuals'][number]['visual'];
 const v = (type: string, extra: Partial<Visual> = {}): Visual =>
@@ -40,6 +40,27 @@ const timeline = (...scenes: TimelineScene[]) =>
   ({ fps: 30, output: 'youtube', scenes }) as unknown as Timeline;
 
 describe('thumbnailTarget', () => {
+  it('knows when an output shows a picked clip (the description notice)', () => {
+    const video = (clipState: string) => v('video', { attrs: { gen: 'x', clipState } });
+    expect(timelineShowsClip(timeline(scene('a', 300, [[0, video('fallback')]])))).toBe(false);
+    expect(timelineShowsClip(timeline(scene('a', 300, [[0, video('picked')]])))).toBe(true);
+  });
+
+  it('skips a generated video that shows nothing, keeps one that shows its fallback', () => {
+    const video = (clipState: string) => v('video', { attrs: { gen: 'x', clipState } });
+    const blank = scene('a', 300, [[0, video('none')]]);
+    const next = scene('b', 300, [[0, video('fallback')]]);
+    expect(thumbnailTarget(timeline(blank, next), false).sceneId).toBe('b');
+    // in one scene: past the blank video to the visual after it
+    const both = scene('c', 300, [
+      [0, video('none')],
+      [150, v('title', { label: 't' })],
+    ]);
+    const t = thumbnailTarget(timeline(both), false);
+    expect(t.sceneId).toBe('c');
+    expect(t.frame).toBeGreaterThanOrEqual(150);
+  });
+
   it('keeps a 0.15 infographic without reveal, moves one with reveal=cue past its count', () => {
     const stat = (attrs: Record<string, string>) =>
       v('stat', {

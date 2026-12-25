@@ -24,7 +24,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { ExitError } from './errors.js';
 import { acquireHeavy } from './heavy-lock.js';
-import { noteSignal, signalSorter, watchChild } from './shutdown.js';
+import { hangupIgnored, noteSignal, signalSorter, watchChild } from './shutdown.js';
 import { genPreflight } from './services-status.js';
 
 export const IMAGEGEN_DIR = 'imagegen';
@@ -70,7 +70,7 @@ export const modelsDir = () =>
 export const oldModelsDir = () => join(homedir(), '.cache', 'script2video', 'models');
 
 /** How to move them: mv into an existing folder would nest the old one inside it. */
-const moveHint = (newExists: boolean) =>
+export const moveHint = (newExists: boolean) =>
   `models are in the old folder ~/.cache/script2video/models: move them with \`${
     newExists
       ? 'mv ~/.cache/script2video/models/* ~/.cache/models/ && rmdir ~/.cache/script2video/models'
@@ -90,7 +90,7 @@ export function oldModelsHint(needed: string[]): string | undefined {
 }
 
 /** Environment for the Python steps: the same models folder, unbuffered output, the lifeline. */
-const pythonEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
+export const pythonEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
   ...process.env,
   S2V_MODELS_DIR: modelsDir(),
   PYTHONUNBUFFERED: '1',
@@ -167,6 +167,10 @@ export interface WatchOptions {
   /** Memory reader (tests replace it; default: footprint). */
   sample?: (pid: number) => Promise<number | null>;
   onLine?: (line: string) => void;
+  /** stderr lines (piped instead of passed through: build writes them to its log file too). */
+  onErrLine?: (line: string) => void;
+  /** Checked at every sample: an exit code to stop the child with (the disk guard), or null. */
+  guard?: () => number | null;
   log?: (message: string) => void;
 }
 
@@ -193,9 +197,10 @@ export function runWatched(cmd: string, args: string[], opts: WatchOptions): Pro
   const child = spawn(cmd, args, {
     cwd: opts.cwd,
     env: opts.env ?? process.env,
-    stdio: ['pipe', 'pipe', 'inherit'],
+    stdio: ['pipe', 'pipe', opts.onErrLine ? 'pipe' : 'inherit'],
     detached: true,
   });
+  let guarded: number | null = null;
   const pid = child.pid;
   let peak = 0;
   let stopped = false;
@@ -220,6 +225,7 @@ export function runWatched(cmd: string, args: string[], opts: WatchOptions): Pro
   // listener of the same signal as a duplicate
   const sortSignal = signalSorter();
   const onSignal = (sig: NodeJS.Signals) => {
+    if (sig === 'SIGHUP' && hangupIgnored()) return;
     const kind = sortSignal(sig);
     if (kind === 'duplicate') return;
     noteSignal(sig);
@@ -239,8 +245,18 @@ export function runWatched(cmd: string, args: string[], opts: WatchOptions): Pro
     if (opts.onLine) createInterface({ input: child.stdout }).on('line', opts.onLine);
     else child.stdout.resume(); // never let a full pipe block the child
   }
+  if (child.stderr && opts.onErrLine)
+    createInterface({ input: child.stderr }).on('line', opts.onErrLine);
   const timer = setInterval(() => {
-    if (reading || pid === undefined || stopped || interrupted) return;
+    if (pid === undefined || stopped || interrupted || guarded !== null) return;
+    // the disk guard first: memory reads stall exactly when swapping fills the disk
+    const g = opts.guard?.() ?? null;
+    if (g !== null && !closed) {
+      guarded = g;
+      stop();
+      return;
+    }
+    if (reading) return;
     reading = true;
     void sample(pid)
       .then((gb) => {
@@ -284,11 +300,13 @@ export function runWatched(cmd: string, args: string[], opts: WatchOptions): Pro
       const finished = code === 0 && !signal;
       const exit = finished
         ? 0
-        : stopped
-          ? EXIT_MEMORY
-          : interrupted
-            ? 130
-            : (code ?? (signal ? 128 + (constants.signals[signal] ?? 0) : 1));
+        : interrupted
+          ? 130
+          : stopped
+            ? EXIT_MEMORY
+            : guarded !== null
+              ? guarded
+              : (code ?? (signal ? 128 + (constants.signals[signal] ?? 0) : 1));
       resolve({
         code: exit,
         peakGb: peak,
@@ -359,7 +377,7 @@ export async function runRound(
 }
 
 /** Free space (GB) where the models go; the nearest existing parent folder is measured. */
-function freeGb(dir: string): number {
+export function freeGb(dir: string): number {
   let d = dir;
   while (!existsSync(d)) d = join(d, '..');
   const fs = statfsSync(d);
@@ -457,7 +475,7 @@ export function setupStop(
  * S2V_LIFELINE), stdin is a pipe kept open by this process, never the terminal: the Python side
  * exits when it closes.
  */
-function run(
+export function runStep(
   cmd: string,
   args: string[],
   cwd: string,
@@ -553,11 +571,11 @@ export async function setupImagegen(
   for (const step of plan.steps) {
     if (step === 'sync') {
       log('setup: imagegen/.venv (uv sync)');
-      const code = await run('uv', ['sync', '--frozen'], dir);
+      const code = await runStep('uv', ['sync', '--frozen'], dir);
       if (code !== 0) throw fail('uv sync', code);
     } else if (step === 'download-source' || step === 'download-lora') {
       const name = step === 'download-source' ? states.source.name : states.lora.name;
-      const code = await run(python, ['setup_models.py', 'download', name], dir, {
+      const code = await runStep(python, ['setup_models.py', 'download', name], dir, {
         env: pythonEnv(),
         lifeline: true,
       });

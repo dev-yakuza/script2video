@@ -457,6 +457,51 @@ describe('chunkKey', () => {
     expect(key()).toBe(key('full'));
     expect(key('off')).not.toBe(key('full'));
   });
+
+  it('follows a generated video: its picked file, state, length, fit and fallback picture (videogen plan 6)', async () => {
+    const { chunkKey } = await import('../src/index.js');
+    const sceneWith = (attrs: Record<string, string>) => ({
+      id: 'one',
+      title: '',
+      startFrame: 0,
+      durationFrames: 30,
+      visuals: [{ startFrame: 0, visual: { kind: 'visual', line: 1, type: 'video', attrs } }],
+      audio: [],
+      cues: [],
+      subtitles: [],
+      reactions: [],
+      motions: [],
+      framing: {},
+    });
+    const key = (attrs: Record<string, string>, hashes: Record<string, string>) => {
+      const scene = sceneWith(attrs) as unknown as Parameters<typeof chunkKey>[0];
+      return chunkKey(
+        scene,
+        {
+          timeline: { fps: 30, lang: 'ko', output: 'youtube', totalFrames: 30, scenes: [scene] },
+          aspect: '16:9',
+          assetsRoot: '.',
+          fontsDir: '.',
+          workDir: '.',
+        },
+        hashes,
+        null,
+      );
+    };
+    const picked = { gen: 'x', clipState: 'picked', clipFrames: '121', src: 'clips/k.mp4' };
+    const base = key(picked, { 'asset:clips/k.mp4': 'a' });
+    // the same path picked again with another candidate: the file's hash changes
+    expect(key(picked, { 'asset:clips/k.mp4': 'b' })).not.toBe(base);
+    expect(key({ ...picked, clipFrames: '49' }, { 'asset:clips/k.mp4': 'a' })).not.toBe(base);
+    expect(key({ ...picked, fit: 'loop' }, { 'asset:clips/k.mp4': 'a' })).not.toBe(base);
+    const fallback = { gen: 'x', clipState: 'fallback', clipFrames: '121', clipFallback: 'f.png' };
+    expect(key(fallback, {})).not.toBe(base);
+    expect(key(fallback, { 'asset:f.png': '1' })).not.toBe(key(fallback, { 'asset:f.png': '2' }));
+    // another asset elsewhere does not count
+    expect(key(fallback, { 'asset:f.png': '1', 'asset:other.png': 'z' })).toBe(
+      key(fallback, { 'asset:f.png': '1' }),
+    );
+  });
 });
 
 describe('looks (acting stage 5b)', () => {

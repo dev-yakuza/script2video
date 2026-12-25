@@ -1,4 +1,5 @@
 import type { Heading, Paragraph as MdParagraph, PhrasingContent, Root, RootContent } from 'mdast';
+import { genAttrsCheck, promptNotEnglish } from './clip.js';
 import type { ContainerDirective, LeafDirective, TextDirective } from 'mdast-util-directive';
 import remarkDirective from 'remark-directive';
 import remarkFrontmatter from 'remark-frontmatter';
@@ -767,7 +768,19 @@ function visualFrom(
       return null;
     }
     const label = plainText(node.children);
-    if ((node.name === 'image' || node.name === 'video') && !attrs.src)
+    // videogen plan 3: a video with gen= is generated and needs no src
+    if (node.name === 'video') {
+      if (!attrs.src && attrs.gen === undefined)
+        diags.error('image-src', 'video needs src=... (or gen="...")', line);
+      for (const d of genAttrsCheck(attrs)) diags.error(d.code, d.message, line);
+      if (attrs.gen !== undefined && promptNotEnglish(attrs.gen))
+        diags.info(
+          'video-gen-lang',
+          'video gen= is not in English: the model reads English best',
+          line,
+        );
+    }
+    if (node.name === 'image' && !attrs.src)
       diags.error('image-src', `${node.name} needs src=...`, line);
     return { kind: 'visual', line: line ?? 0, type: node.name, ...(label ? { label } : {}), attrs };
   }

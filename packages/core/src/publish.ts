@@ -124,6 +124,12 @@ const AI_NARRATION: Record<Lang, string> = {
   en: 'Narration is generated with AI speech synthesis.',
 };
 
+const AI_VIDEO: Record<Lang, string> = {
+  ko: '일부 영상은 AI로 생성했습니다(LTX-2.5).',
+  ja: '一部の映像は AI で生成しています（LTX-2.5）。',
+  en: 'Some video clips are AI-generated (LTX-2.5).',
+};
+
 const BGM_LABEL: Record<Lang, string> = { ko: '배경음악', ja: 'BGM', en: 'Music' };
 
 const CHAPTER_HEADING: Record<Lang, string> = { ko: '목차', ja: '目次', en: 'Chapters' };
@@ -135,11 +141,14 @@ export function supertonicCast(script: Script): string[] {
     .map(([k]) => k);
 }
 
-/** Description draft: title, chapters, and the notices the voices require. */
+/**
+ * Description draft: title, chapters, and the notices the voices and clips require. `aiVideo`:
+ * this output shows a generated clip (LTX-2 licence: machine-generated content is disclosed).
+ */
 export function descriptionDraft(
   script: Script,
   list: Chapter[],
-  opts: { draft?: boolean } = {},
+  opts: { draft?: boolean; aiVideo?: boolean } = {},
 ): string {
   const { meta } = script;
   const lang = meta.lang;
@@ -147,6 +156,7 @@ export function descriptionDraft(
   const lines = [`# ${meta.title ?? script.scenes[0]?.title ?? ''}`, ''];
   if (list.length > 0) lines.push(`${CHAPTER_HEADING[lang]}`, chaptersText(list).trimEnd(), '');
   lines.push('---', AI_NARRATION[lang]);
+  if (opts.aiVideo) lines.push(AI_VIDEO[lang]);
   const bgm = bgmOf(meta);
   if (bgm?.credit) lines.push(`${BGM_LABEL[lang]}: ${bgm.credit}`);
   if (usesSupertonic) lines.push(SUPERTONIC_NOTICE[lang]);

@@ -27,10 +27,11 @@ const ROOT_FILES = [
   'yarn.lock',
   'models.lock.json',
   'imagegen.lock.json',
+  'videogen.lock.json',
   'fonts.lock.json',
 ];
 /** Folders hashed whole (Python runs from source). */
-const ROOT_DIRS = ['tts-server', 'imagegen', 'aligner'];
+const ROOT_DIRS = ['tts-server', 'imagegen', 'videogen', 'aligner'];
 const SKIP_NAMES = new Set([
   'node_modules',
   'dist',

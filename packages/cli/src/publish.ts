@@ -51,9 +51,23 @@ export function writePublishFiles(
     writeFileSync(`${base}.chapters.txt`, chaptersText(ch.chapters));
     written.push(`${base}.chapters.txt`);
   } else rmSync(`${base}.chapters.txt`, { force: true }); // not last run's (S2: the exact set)
-  writeFileSync(`${base}.description.md`, descriptionDraft(script, ch.chapters, { draft }));
+  // a picked clip in this output's (resolved) timeline: a Shorts subset may have none
+  const aiVideo = timelineShowsClip(timeline);
+  writeFileSync(
+    `${base}.description.md`,
+    descriptionDraft(script, ch.chapters, { draft, ...(aiVideo ? { aiVideo } : {}) }),
+  );
   written.push(`${base}.description.md`);
+  if (aiVideo)
+    log(
+      `${base}: AI-generated clips: when uploading, turn on YouTube's "Altered or synthetic content" setting`,
+    );
   return written;
+}
+
+/** Whether a timeline (resolved by resolveClips) shows a generated clip. */
+export function timelineShowsClip(timeline: Timeline): boolean {
+  return timeline.scenes.some((s) => s.visuals.some((v) => v.visual.attrs.clipState === 'picked'));
 }
 
 /**
@@ -89,7 +103,7 @@ export function thumbnailTarget(
     );
     const span = characterMode
       ? (drawn.find((s) => Math.floor(dur / 2) >= s.from && Math.floor(dur / 2) < s.to) ?? null)
-      : drawn.find((s) => sceneHasVisual([s.visual], false));
+      : drawn.find((s) => sceneHasVisual([s.visual], false) && s.visual.attrs.clipState !== 'none');
     if (!characterMode && !span) continue;
     const from = span ? span.from : 0;
     const to = span ? span.to : dur;

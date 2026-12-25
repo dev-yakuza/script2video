@@ -16,8 +16,16 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     // plain Node scripts (the build stamp)
-    files: ['scripts/**/*.mjs'],
-    languageOptions: { globals: { process: 'readonly', console: 'readonly', Buffer: 'readonly' } },
+    files: ['scripts/**/*.mjs', 'packages/*/test/fixtures/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        Buffer: 'readonly',
+        setInterval: 'readonly',
+        setTimeout: 'readonly',
+      },
+    },
   },
   {
     rules: {

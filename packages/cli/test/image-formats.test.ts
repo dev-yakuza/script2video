@@ -1,5 +1,5 @@
 /** Pictures the renderer cannot read are lint errors (S12 plan). */
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -14,6 +14,7 @@ import {
 import { referencedImages, VIDEO_EXT } from '@script2video/renderer-remotion';
 import { describe, expect, it } from 'vitest';
 import { castOptions } from '../src/cast.js';
+import { resolveClips } from '../src/clips.js';
 import {
   lintAssets,
   lintBgm,
@@ -208,6 +209,11 @@ describe('the lint list is what the renderer reads', () => {
         'host: 하나 :cue[둘]{show=a2.png}.',
         '::video{src=v.mp4}',
         'guest: 셋.',
+        // generated videos, no clip picked: the renderer draws their fallback picture
+        '::video{gen="A street" fallback=f.png}',
+        'guest: 셋 반.',
+        '::video{gen="It waves" from=fr.png}',
+        'host: 셋 반 더.',
         ':::gallery\n![](g1.png)\n![](g2.png)\n:::',
         'host: 넷.',
         '# 둘 {#b}',
@@ -217,6 +223,8 @@ describe('the lint list is what the renderer reads', () => {
         'only: :only{shorts}일곱.',
       ].join('\n\n'),
     );
+    const dir = mkdtempSync(join(tmpdir(), 's2v-img-'));
+    writeFileSync(join(dir, 'fr.png'), PNG);
     const fromRenderer = new Set<string>();
     for (const output of Object.keys(s.meta.outputs)) {
       const manifest: AudioManifest = {};
@@ -233,7 +241,7 @@ describe('the lint list is what the renderer reads', () => {
             manifest[sentenceId(scene.id, bi, si)] = { src: 'x', duration: t + 0.2, words };
           });
         });
-      const { timeline } = buildTimeline(s, output, manifest, 30);
+      const timeline = resolveClips(buildTimeline(s, output, manifest, 30).timeline, s, dir);
       // the cues made it into the timeline (else both lists would miss show=)
       const shows = timeline.scenes.flatMap((sc) => sc.cues.map((c) => c.attrs.show));
       expect(shows.filter(Boolean).length).toBeGreaterThan(0);
@@ -250,5 +258,7 @@ describe('the lint list is what the renderer reads', () => {
     expect([...fromLint].sort()).toEqual([...fromRenderer].sort());
     expect(fromLint.has('only.png')).toBe(true); // a speaker of one output only
     expect(fromLint.has('b2.png')).toBe(true);
+    expect(fromLint.has('f.png') && fromLint.has('fr.png')).toBe(true);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

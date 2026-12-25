@@ -127,6 +127,14 @@ jobs:
           S2V_TTS=mock node packages/cli/dist/main.js snapshot "$RUNNER_TEMP/draw/script.dark.ko.md" --output youtube --frames --out-dir "$RUNNER_TEMP/draw-dark"
           node scripts/check-frames.mjs "$RUNNER_TEMP/draw-dark/youtube.ko.frames" 2
           node scripts/check-motion-frames.mjs "$RUNNER_TEMP/draw-dark/youtube.ko.frames" "$RUNNER_TEMP/draw/script.dark.ko.md"
+      - name: generated video clips (stage E)
+        run: |
+          # a picked test clip (frame index in its luma) and a clip not picked yet (its fallback)
+          cp -R packages/cli/test/fixtures/clip "$RUNNER_TEMP/clip"
+          S2V_TTS=mock node packages/cli/dist/main.js render "$RUNNER_TEMP/clip/script.ko.md" --output youtube --out-dir "$RUNNER_TEMP/clip-out"
+          S2V_TTS=mock node packages/cli/dist/main.js timeline "$RUNNER_TEMP/clip/script.ko.md" > "$RUNNER_TEMP/clip-timeline.json"
+          node scripts/check-clip-render.mjs "$RUNNER_TEMP/clip-out/youtube.ko.mp4" "$RUNNER_TEMP/clip-timeline.json"
+          grep -q 'LTX-2.5' "$RUNNER_TEMP/clip-out/youtube.ko.description.md"
       - name: capture in a real browser (S5)
         run: |
           # capture keeps the browser sandbox on: let it make its user namespace
@@ -150,13 +158,16 @@ jobs:
           python-version: '3.12'
       - run: uvx ruff@0.17.0 check .
       - run: uvx ruff@0.17.0 format --check .
-      - run: python -m py_compile tts-server/server.py tts-server/helpers.py tts-server/train_speaker.py tts-server/scripts/*.py aligner/server.py aligner/pitch_helpers.py aligner/lifeline.py imagegen/*.py
+      - run: python -m py_compile tts-server/server.py tts-server/helpers.py tts-server/train_speaker.py tts-server/scripts/*.py aligner/server.py aligner/pitch_helpers.py aligner/lifeline.py imagegen/*.py videogen/*.py
       - run: python -m unittest discover -s tts-server -p 'test_*.py'
       - run: python -m unittest discover -s imagegen -p 'test_*.py'
       # the image steps with numpy / Pillow / scipy as imagegen/uv.lock pins them (uv cannot sync
       # that project on linux: MLX); derive's golden is tied to DERIVE_VERSION (S9b)
       - run: python scripts/check_imagegen_pins.py
       - run: uv run --no-project --python 3.12 --with numpy==2.5.4 --with pillow==12.3.0 --with scipy==1.18.1 python -m unittest discover -s imagegen -p 'test_*.py'
+      - run: python -m unittest discover -s videogen -p 'test_*.py'
+      # the first-frame steps with videogen/uv.lock's Pillow (MLX: no sync on linux either)
+      - run: uv run --no-project --python 3.12 --with pillow==13.0.0 python -m unittest discover -s videogen -p 'test_*.py'
       - run: python -m unittest discover -s aligner -p 'test_*.py'
       - run: uv lock --check
         working-directory: tts-server
@@ -164,3 +175,5 @@ jobs:
         working-directory: aligner
       - run: uv lock --check
         working-directory: imagegen
+      - run: uv lock --check
+        working-directory: videogen

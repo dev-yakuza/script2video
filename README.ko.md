@@ -9,13 +9,15 @@ Markdown 대본을 쓰면 내레이션이 들어간 설명 영상이 만들어�
 **샘플** (모든 에셋은 이 프로젝트용으로 만든 CC0): `videos/sample-ko`(한국어 진행자 + 대화 한 줄),
 `videos/sample-dialogue-ko`(캐릭터 두 명, 반응, 효과음), `videos/sample-en`(영어, 다크 테마, 차트와 비교),
 `videos/sample-infographic-ko`(세어 올라가는 숫자, 단계, 꺾은선·원 그래프),
-`videos/sample-draw-ko`(설명하며 그리는 SVG와 흐름도).
+`videos/sample-draw-ko`(설명하며 그리는 SVG와 흐름도),
+`videos/sample-clip-ko`(AI 영상 클립: 텍스트로 만든 것 하나, 그림을 움직인 것 하나; 클립은 LTX-2.5 생성물, 라이선스 안내 참조).
 
 ## 라이선스 안내 (업무에 쓰기 전에 읽어 주세요)
 
 - script2video 자체는 **MIT**입니다.
 - 렌더링에 쓰는 **[Remotion](https://www.remotion.dev/)** 은 별도 라이선스입니다. 개인과 3명 이하 조직은 무료이고, **그보다 큰 영리 조직은 Remotion Company License가 필요합니다.** [remotion.dev/license](https://www.remotion.dev/docs/license)를 확인하세요.
 - 캐릭터 생성(선택): **Qwen-Image-Edit-2511**과 Lightning LoRA(Apache-2.0), mflux / MLX(MIT)로 실행합니다. `create`가 만드는 yaml에 모델과 라이선스가 기록됩니다.
+- AI 영상 클립(선택): **LTX-2.5**, **LTX-2 Community License**(텍스트 인코더 Gemma 4, Apache-2.0), ltx-2-mlx(MIT)로 실행합니다. 이 라이선스는 script2video가 아니라 사용자에게 적용되며, script2video는 가중치를 재배포하지 않습니다. 요점: 연매출 1천만 달러 이상인 조직은 상업 사용에 별도 계약이 필요하고, 경쟁 제품에 쓸 수 없으며, 허용 사용 정책(Attachment A)에 따라 기계 생성 콘텐츠임을 밝히고 투명성 관련 법규를 지켜야 하며 동의 없이 실존 인물을 묘사하면 안 됩니다(`from=`에 사진을 쓸 때 주의). [LICENSE](https://huggingface.co/dgrauet/ltx-2.5-mlx-q8/blob/746ca9aacb697d2c739f544d68b584214dedcc75/LICENSE)를 확인하세요. `clip setup`은 이 조건을 보여 주고 `--accept-ltx-license`가 있을 때만 내려받으며, 생성 클립이 나오는 렌더는 설명란 초안에 고지 문구를 넣습니다.
 - 음성: **Qwen3-TTS**(Apache-2.0), **Supertonic-3**(코드 MIT, 가중치 OpenRAIL-M). Supertonic-3로 만든 음성을 공개할 때는 라이선스에 따라 기계 생성 콘텐츠임을 밝혀야 합니다.
 - 일부 의존성은 카피레프트입니다. 사용자의 컴퓨터에 설치될 뿐이고, 이 프로젝트가 재배포하지 않습니다.
   - `soynlp`(GPL-3.0): aligner 환경의 `qwen-asr`가 필요로 함
@@ -29,6 +31,7 @@ Markdown 대본을 쓰면 내레이션이 들어간 설명 영상이 만들어�
 - Node.js 22+, Yarn 4, [uv](https://docs.astral.sh/uv/), ffmpeg
 - 모델용 디스크 약 15GB
 - 선택, 캐릭터 생성용: 메모리 48GB 이상의 Apple Silicon과 추가 디스크 약 85GB
+- 선택, AI 영상 클립용: 메모리 32GB 이상(48GB 이상 권장)의 Apple Silicon과 추가 디스크 약 46GB(setup에는 여유 공간 약 54GB 필요)
 
 ## 빠른 시작
 
@@ -101,6 +104,7 @@ rm -f ~/.cache/script2video/models/.DS_Store && rmdir ~/.cache/script2video/mode
 | `tts-server start`                                                                                                                                       | 명령어 사이에 TTS 서버를 계속 띄워 두기                                                                                                |
 | `services status [--json]`                                                                                                                               | 기기 잠금, 상주 TTS 서버, 어떤 명령도 소유하지 않은 서버(끄는 방법)                                                                    |
 | `character import / setup / create / pick / build / review / approve / redo / missing`                                                                   | 캐릭터 그림: YMM4 가져오기와 생성(아래 참조); 도구용 `--json`(`build --dry-run`, `review`, `missing`)                                  |
+| `clip setup / build / review / pick / redo`                                                                                                              | AI 영상 클립: 준비, 밤샘 생성, 리뷰와 선택(아래 참조); `build --dry-run`에 `--json`                                                    |
 
 `node packages/cli/dist/main.js <command> …` 형태로 실행합니다. `S2V_TTS=mock`을 붙이면 모델 없이
 합성 음성으로 전체를 돌려 볼 수 있어 레이아웃 작업과 CI에 편리합니다. `S2V_NO_OPEN=1`이면 페이지를 열지
@@ -144,7 +148,7 @@ rm -f ~/.cache/script2video/models/.DS_Store && rmdir ~/.cache/script2video/mode
 이 기기에서 한 번에 하나만 돌립니다. 합성하는 명령(`tts`, `say`, `voice create/check/refs`,
 `import-recording`, `--frozen-audio` 없는 `render`·`snapshot`)은 서버가 처음 필요할 때 기기 잠금을
 잡고(합성할 것이 없는 `tts`는 잡지 않음), `voice train`과 `audio prune`은 시작할 때 잡으며, `character setup`·`create`·`build`의 라운드는
-이미지 생성을 위해 잡습니다. 다른 작업이 잡고 있으면 바로 exit 73으로 멈추고, 이유는 stderr에서
+이미지 생성을 위해, `clip setup`·`clip build`는 영상 생성을 위해 잡습니다. 다른 작업이 잡고 있으면 바로 exit 73으로 멈추고, 이유는 stderr에서
 `busy (<reason>): `로 시작하는 한 줄입니다(`lock`, `breaking`, `resident`, `orphan`, `changed` — `changed`는
 이 실행 중에 오디오 lock이나 takes pick이 바뀐 것이니 다시 실행). 그 줄은 exit가 73일 때만 읽으세요(대본
 검사나 Python 단계의 다른 줄이 앞뒤에 올 수 있음). 누가 무엇을 잡았는지는
@@ -522,6 +526,47 @@ node packages/cli/dist/main.js character build characters/mina --layers-only    
 바뀐 것만 다시 만듭니다. 이미지마다 만들 때의 정의를 기록하므로(`provenance.json`) 멈춘 라운드는
 이어서 하고, 프롬프트를 고치면 그 이미지만 다시 만듭니다. TTS 서버나 정렬 서버가 떠 있으면 생성을
 시작하지 않고(각각 수십 GB를 씁니다), 메모리가 바닥나기 전에 감시자가 멈춥니다.
+
+### AI 영상 클립 (선택, Apple Silicon)
+
+`::video`를 파일로 주는 대신 생성할 수 있습니다. 텍스트만으로 만들거나, 그림을 움직이게 합니다(LTX-2.5, MLX로 실행).
+생성이 느려서(5초 클립 하나에 약 6분) 밤새 돌리고, 고르기 전에는 아무것도 쓰이지 않습니다.
+
+```md
+::video{gen="Early morning street after rain, slow dolly forward, photorealistic" seconds=5 fallback=street.png}
+
+::video{gen="The character waves and smiles" from=chars/mina-front.png}
+```
+
+- `gen=`은 프롬프트(영어)입니다. `seconds=` 2–5(기본 5), `takes=` 라운드당 후보 수(1–4, 기본 2), `seed=`,
+  `aspect=`(16:9, 9:16, 1:1, 기본 16:9; 그 영상을 보여 주는 출력 중 같은 모양이 없으면 `lint`가 알려 줌), `fit=`은 클립이 비주얼보다 짧을 때 채우는 방법입니다
+  (기본 `slow`는 0.6배속까지 느리게, `hold`는 마지막 프레임에서 멈춤, `loop`는 반복).
+- `from=`은 그 그림을 움직입니다(대본 폴더 안의 PNG/JPEG; 투명한 부분은 `bg=`로 채움, 기본 흰색). `from=`이 없으면 텍스트만으로 만듭니다.
+- 클립을 고르기 전에는 렌더가 `fallback=`(없으면 `from=` 그림)을 천천히 확대하며 보여 주고, 둘 다 없으면 배경만 보입니다.
+  `lint`가 어느 쪽인지 알려 줍니다.
+
+Apple Silicon Mac, 메모리 32GB 이상(48GB 미만이면 메모리 절약 모드로 조금 느리게 실행), 디스크 약 46GB(setup에는 여유 공간 약 54GB)가 필요합니다.
+모델은 Hugging Face 게이트 모델이므로 먼저 모델 페이지에서 라이선스에 동의하고 로그인(`uvx --from huggingface_hub hf auth login`)하세요.
+
+```sh
+node packages/cli/dist/main.js clip setup --accept-ltx-license       # 환경, 다운로드, 2초 시험 생성(한 번만)
+
+node packages/cli/dist/main.js clip build videos/demo/script.ko.md --dry-run   # 무엇을 만들지, 얼마나 걸릴지
+node packages/cli/dist/main.js clip build videos/demo/script.ko.md             # 밤새; 터미널을 닫아도 됨
+#    → 모든 후보와 고르는 명령이 있는 리뷰 페이지
+node packages/cli/dist/main.js clip pick videos/demo/script.ko.md street.1 r0-2 --key 45355b5f
+node packages/cli/dist/main.js clip redo videos/demo/script.ko.md street.1 --key 45355b5f  # 한 라운드 더
+node packages/cli/dist/main.js clip review videos/demo/script.ko.md            # 페이지 다시 보기
+```
+
+- 클립은 대본 옆 `clips/`에 있습니다. `clips/<key>.mp4`가 고른 클립(대본과 함께 커밋), `clips/clips.json`이 선택 기록,
+  `clips/.work/`가 후보와 로그입니다(git 무시). 키는 프롬프트·`from=` 그림·크기·길이·seed로 정해지므로 같은 `gen=`을 쓰는
+  번역 대본은 클립을 공유하고, 프롬프트를 고치면 다시 골라야 합니다.
+- `clip build`는 Mac이 잠들지 않게 하고, 터미널을 닫아도 계속하며, 후보를 메모리를 줄여(또는 GPU watchdog을 완화해) 한 번 다시
+  시도하고, 입력이 잘못된 후보는 건너뛰며, 디스크가 부족할 때(12GB)·Ctrl-C·같은 실패 세 번이면 그날 밤 작업을 멈춥니다.
+  끝난 후보는 남으므로 다시 실행하면 나머지를 만듭니다.
+- 캐릭터 생성처럼 기기 잠금(`gen`)을 잡습니다. 그동안 음성이 필요한 렌더는 exit 73으로 멈추고, `--frozen-audio` 렌더는 됩니다.
+- `--dry-run --json`은 도구용 계획을 출력합니다: 후보, 고른 클립, 클립마다 멈춰 있는 비율, 분, 폴더의 어느 대본도 쓰지 않는 클립 파일.
 
 ## 재현 가능한 렌더링 (Docker)
 

@@ -20,6 +20,13 @@ import {
 } from './imagegen.js';
 import { fontsDir } from './media.js';
 import { ALIGNER, Service, TTS_SERVER } from './services.js';
+import {
+  CLIP_MIN_RAM_GB,
+  readVideogenLock,
+  useLowRam,
+  videogenPython,
+  videogenReady,
+} from './videogen.js';
 
 const run = promisify(execFile);
 
@@ -198,6 +205,7 @@ export async function doctor(repoRoot: string): Promise<Check[]> {
       add({ name: 'imagegen environment', ok: false, optional: true, detail: r.detail });
   }
   checks.push(imagegenCheck(repoRoot, supported, stale));
+  checks.push(videogenCheck(repoRoot, supported));
 
   const fontLock = JSON.parse(readFileSync(join(repoRoot, 'fonts.lock.json'), 'utf8')) as {
     fonts: Record<string, unknown>;
@@ -276,5 +284,47 @@ export function imagegenCheck(
       ...(stale ? [outdated] : []),
     ].join('; '),
     fix: 's2v character setup',
+  };
+}
+
+/** AI video clips (videogen plan 7): optional; a script with gen= videos renders fallbacks without it. */
+export function videogenCheck(
+  repoRoot: string,
+  supported = imagegenSupported(),
+  ram = ramGb(),
+): Check {
+  const name = 'AI video clips (optional)';
+  if (!supported)
+    return {
+      name,
+      ok: true,
+      optional: true,
+      detail: 'not supported on this platform (macOS on Apple silicon only)',
+    };
+  if (ram < CLIP_MIN_RAM_GB - 0.5)
+    return {
+      name,
+      ok: true,
+      optional: true,
+      detail: `not supported on this Mac: needs ${CLIP_MIN_RAM_GB} GB of RAM (${ram.toFixed(0)} GB)`,
+    };
+  const lock = readVideogenLock(repoRoot);
+  const missing = [
+    ...(existsSync(videogenPython(repoRoot)) ? [] : ['videogen/.venv']),
+    ...(videogenReady(lock) ? [] : [lock.model.name]),
+  ];
+  if (missing.length === 0)
+    return {
+      name,
+      ok: true,
+      optional: true,
+      detail: `installed${useLowRam(ram) ? ' (clips use --low-ram)' : ''}`,
+    };
+  return {
+    name,
+    ok: false,
+    optional: true,
+    detail: `not installed: ${missing.join(', ')}`,
+    fix: 's2v clip setup --accept-ltx-license',
   };
 }

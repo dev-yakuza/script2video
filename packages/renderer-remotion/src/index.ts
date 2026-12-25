@@ -277,6 +277,7 @@ function chunkKey(
         scene.visuals.some(
           (v) =>
             k === `asset:${v.visual.attrs.src}` ||
+            k === `asset:${v.visual.attrs.clipFallback}` ||
             (v.visual.images ?? []).some((im) => k === `asset:${im.src}`),
         ) ||
         scene.cues.some((c) => k === `asset:${c.attrs.show}`) ||

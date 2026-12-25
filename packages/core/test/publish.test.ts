@@ -109,4 +109,12 @@ describe('description draft', () => {
     const st = descriptionDraft(script('  a: { voice: "supertonic:F1" }\n'), list);
     expect(st).toContain('기계(Supertonic-3 음성 합성)로 생성');
   });
+
+  it('says so when this output shows an AI-generated clip', () => {
+    const sc = script('  a: { voice: "qwen:Sohee" }\n');
+    expect(descriptionDraft(sc, [])).not.toContain('LTX-2.5');
+    expect(descriptionDraft(sc, [], { aiVideo: true })).toContain(
+      '일부 영상은 AI로 생성했습니다(LTX-2.5).',
+    );
+  });
 });

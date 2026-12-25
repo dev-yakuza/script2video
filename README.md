@@ -10,13 +10,16 @@ Write a Markdown script, get a narrated explainer video — in Korean, English o
 dialogue line), `videos/sample-dialogue-ko` (two characters, reactions, sound effects),
 `videos/sample-en` (English, dark theme, chart and comparison),
 `videos/sample-infographic-ko` (counting numbers, steps, line and pie charts),
-`videos/sample-draw-ko` (an SVG picture and a flowchart drawn as they are explained).
+`videos/sample-draw-ko` (an SVG picture and a flowchart drawn as they are explained),
+`videos/sample-clip-ko` (AI video clips: one from text, one animating a drawing; the clips are
+LTX-2.5 output, see License notes).
 
 ## License notes (read before using at work)
 
 - script2video itself is **MIT**.
 - Rendering uses **[Remotion](https://www.remotion.dev/)**, which has its own license: free for individuals and organizations of up to 3 people; **larger for-profit organizations need a Remotion Company License**. See [remotion.dev/license](https://www.remotion.dev/docs/license).
 - Character generation (optional): **Qwen-Image-Edit-2511** and its Lightning LoRA (Apache-2.0), run with mflux / MLX (MIT). The yaml from `create` records the model and its license.
+- AI video clips (optional): **LTX-2.5** under the **LTX-2 Community License** (text encoder Gemma 4, Apache-2.0), run with ltx-2-mlx (MIT). The license applies to you, not to script2video, which does not redistribute the weights. In short: organizations with US$10M+ annual revenue need a separate agreement for commercial use, no competing products, and its Acceptable Use Policy (Attachment A) requires disclosing machine-generated content and following transparency laws, and forbids depicting a real person without their consent (mind this with `from=` photos). See the [LICENSE](https://huggingface.co/dgrauet/ltx-2.5-mlx-q8/blob/746ca9aacb697d2c739f544d68b584214dedcc75/LICENSE). `clip setup` shows these terms and downloads only with `--accept-ltx-license`; a render that shows a generated clip adds a notice to its description draft.
 - Voices: **Qwen3-TTS** (Apache-2.0) and **Supertonic-3** (code MIT, weights OpenRAIL-M). If you publish audio made with Supertonic-3, its license requires disclosing that the content is machine-generated.
 - Some dependencies are copyleft. They are installed on your machine and not redistributed by this project:
   - `soynlp` (GPL-3.0), required by `qwen-asr` in the aligner environment
@@ -30,6 +33,7 @@ dialogue line), `videos/sample-dialogue-ko` (two characters, reactions, sound ef
 - Node.js 22+, Yarn 4, [uv](https://docs.astral.sh/uv/), ffmpeg
 - ~15 GB of disk for models
 - Optional, for generating characters: Apple silicon with 48 GB+ of memory and ~85 GB more disk
+- Optional, for AI video clips: Apple silicon with 32 GB+ of memory (48 GB+ recommended) and ~46 GB more disk (setup needs ~54 GB free)
 
 ## Quick start
 
@@ -102,6 +106,7 @@ one, and run the command again.
 | `tts-server start`                                                                                                                                       | keep the TTS server running between commands                                                                                                                   |
 | `services status [--json]`                                                                                                                               | the machine lock, the resident TTS server, and servers no command owns (how to stop them)                                                                      |
 | `character import / setup / create / pick / build / review / approve / redo / missing`                                                                   | character art: YMM4 import and generation (see below); `--json` on `build --dry-run`, `review` and `missing` for tools                                         |
+| `clip setup / build / review / pick / redo`                                                                                                              | AI video clips: setup, overnight generation, review and picking (see below); `--json` on `build --dry-run`                                                     |
 
 Run them as `node packages/cli/dist/main.js <command> …`. `S2V_TTS=mock` runs everything with
 synthetic audio (no models), useful for layout work and CI. `S2V_NO_OPEN=1` opens no page (the
@@ -154,7 +159,7 @@ each take tens of GB, so s2v runs one of them at a time on this machine. A comma
 (`tts`, `say`, `voice create/check/refs`, `import-recording`, `render` and `snapshot` without
 `--frozen-audio`) takes the machine lock when it first needs a server (a `tts` with nothing to
 synthesize takes none); `voice train` and `audio prune` take it when they start; `character setup`, `create` and a `build` round take it for
-image generation. When another job holds it, the command stops at once with exit 73; the reason is
+image generation, `clip setup` and `clip build` for video generation. When another job holds it, the command stops at once with exit 73; the reason is
 the one stderr line that starts with `busy (<reason>): `, one of `lock`, `breaking`, `resident`,
 `orphan` or `changed` (the audio lock or the takes picks changed under this run: run it again).
 Read that line only when the exit is 73 (other lines, from the script's checks or a Python step,
@@ -594,6 +599,55 @@ Only what changed is made again: images are recorded with the definition they we
 (`provenance.json`), so a stopped round resumes and an edited prompt remakes only its images.
 Generation refuses to start while the TTS or aligner server is running (each needs tens of GB),
 and a watchdog stops it before memory runs out.
+
+### AI video clips (optional, Apple silicon)
+
+A `::video` can be generated instead of supplied: from text alone, or by animating a picture
+(LTX-2.5, run with MLX). Generation is slow (about 6 minutes per 5-second clip), so it runs
+overnight, and nothing is used until you pick it.
+
+```md
+::video{gen="Early morning street after rain, slow dolly forward, photorealistic" seconds=5 fallback=street.png}
+
+::video{gen="The character waves and smiles" from=chars/mina-front.png}
+```
+
+- `gen=` is the prompt, in English. `seconds=` 2–5 (default 5), `takes=` candidates per round
+  (1–4, default 2), `seed=`, `aspect=` (16:9, 9:16 or 1:1, default 16:9; `lint` notes it when no output showing it has that shape), `fit=` how a clip
+  shorter than its visual fills it (`slow`, the default, plays it down to 0.6× speed, `hold` stops
+  on the last frame, `loop` repeats it).
+- `from=` animates that picture (PNG/JPEG in the script folder; transparency is filled with `bg=`,
+  default white). Without `from=`, the clip is made from the text alone.
+- Until a clip is picked, a render shows `fallback=` (or the `from=` picture) with a slow zoom, or
+  only the background when there is neither; `lint` says which.
+
+Needs a Mac with Apple silicon, 32 GB of memory or more (below 48 GB it runs in a low-memory mode,
+a little slower) and about 46 GB of disk (setup needs about 54 GB free). The model is gated on Hugging Face: accept its license
+on the model page and log in (`uvx --from huggingface_hub hf auth login`) first.
+
+```sh
+node packages/cli/dist/main.js clip setup --accept-ltx-license       # environment, download, a 2 s test (once)
+
+node packages/cli/dist/main.js clip build videos/demo/script.ko.md --dry-run   # what it would make, and how long
+node packages/cli/dist/main.js clip build videos/demo/script.ko.md             # overnight; the terminal can be closed
+#    → a review page with every candidate, and the command to pick one
+node packages/cli/dist/main.js clip pick videos/demo/script.ko.md street.1 r0-2 --key 45355b5f
+node packages/cli/dist/main.js clip redo videos/demo/script.ko.md street.1 --key 45355b5f  # another round
+node packages/cli/dist/main.js clip review videos/demo/script.ko.md            # the page again
+```
+
+- Clips live in `clips/` beside the script: `clips/<key>.mp4` are the picked ones (commit them
+  with the script), `clips/clips.json` records the picks, `clips/.work/` holds candidates and logs
+  (ignored by git). The key comes from the prompt, `from=` picture, size, length and seed, so a
+  translation that uses the same `gen=` shares the clip, and editing the prompt needs a new pick.
+- `clip build` keeps the Mac awake, goes on when the terminal closes, retries a candidate once
+  with less memory (or with the GPU watchdog relaxed), skips a candidate whose input is broken, and
+  stops for the night when the disk runs low (12 GB), on Ctrl-C, or after three identical failures.
+  Finished candidates are kept: run it again to make the rest.
+- It takes the machine lock (`gen`) like character generation: renders that need speech stop with
+  exit 73 meanwhile; `--frozen-audio` renders still work.
+- `--dry-run --json` prints the plan for tools: candidates, picked clips, what share of its time each
+  clip stands still, minutes, and clip files no script in the folder uses.
 
 ## Reproducible renders (Docker)
 

@@ -48,6 +48,20 @@ describe('snapshotFrames', () => {
     expect(frameOf(scene({ visuals, cues: [cue(95)] }))).toBe(99);
   });
 
+  it('does not pick a generated video that shows nothing (no clip, no fallback)', () => {
+    const visuals = [
+      { startFrame: 0, visual: V('video', { gen: 'x', clipState: 'none', clipFrames: '121' }) },
+      { startFrame: 400, visual: V('title', {}, { label: 'a' }) },
+    ];
+    // the middle (300) is in the blank video: the title instead
+    expect(frameOf(scene({ visuals }))).toBeGreaterThanOrEqual(400);
+    // a cue in the blank video: not its owner
+    expect(frameOf(scene({ visuals, cues: [cue(100)] }))).toBeGreaterThanOrEqual(400);
+    // with a fallback it is a picture like any other
+    const shown = [{ ...visuals[0]!, visual: V('video', { gen: 'x', clipState: 'fallback' }) }];
+    expect(frameOf(scene({ visuals: [...shown, visuals[1]!] }))).toBeLessThan(400);
+  });
+
   it('takes the earliest cue, not the first written', () => {
     const visuals = [
       { startFrame: 0, visual: V('title', {}, { label: 'a' }) },

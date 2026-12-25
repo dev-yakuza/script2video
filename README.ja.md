@@ -9,13 +9,15 @@ Markdown で台本を書くと、ナレーション付きの解説動画がで�
 **サンプル**（素材はすべてこのプロジェクト用に作った CC0）: `videos/sample-ko`（韓国語の進行役 + 会話 1 行）、
 `videos/sample-dialogue-ko`（キャラクター 2 人、リアクション、効果音）、`videos/sample-en`（英語、ダークテーマ、チャートと比較）、
 `videos/sample-infographic-ko`（数え上がる数字、手順、折れ線・円グラフ）、
-`videos/sample-draw-ko`（説明しながら描く SVG とフローチャート）。
+`videos/sample-draw-ko`（説明しながら描く SVG とフローチャート）、
+`videos/sample-clip-ko`（AI 動画クリップ: テキストから作ったもの 1 本、絵を動かしたもの 1 本。クリップは LTX-2.5 の生成物、ライセンスについてを参照）。
 
 ## ライセンスについて（業務で使う前にお読みください）
 
 - script2video 自体は **MIT** です。
 - レンダリングに使う **[Remotion](https://www.remotion.dev/)** は独自のライセンスです。個人と 3 人以下の組織は無料で、**それより大きい営利組織には Remotion Company License が必要です。** [remotion.dev/license](https://www.remotion.dev/docs/license) を確認してください。
 - キャラクター生成（任意）: **Qwen-Image-Edit-2511** と Lightning LoRA（Apache-2.0）を mflux / MLX（MIT）で実行します。`create` が作る yaml にモデルとライセンスが記録されます。
+- AI 動画クリップ（任意）: **LTX-2.5**、**LTX-2 Community License**（テキストエンコーダー Gemma 4、Apache-2.0）、ltx-2-mlx（MIT）で実行します。このライセンスは script2video ではなく利用者に適用され、script2video は重みを再配布しません。要点: 年間売上 1,000 万米ドル以上の組織は商用利用に別途契約が必要、競合製品には使えない、許容使用ポリシー（Attachment A）により機械生成コンテンツであることの明示と透明性に関する法令の遵守が必要で、同意なく実在の人物を描写してはいけません（`from=` に写真を使うときは注意）。[LICENSE](https://huggingface.co/dgrauet/ltx-2.5-mlx-q8/blob/746ca9aacb697d2c739f544d68b584214dedcc75/LICENSE) を確認してください。`clip setup` はこの条件を表示し、`--accept-ltx-license` があるときだけダウンロードします。生成クリップが映るレンダーは説明欄の下書きに告知文を入れます。
 - 音声: **Qwen3-TTS**（Apache-2.0）、**Supertonic-3**（コード MIT、重み OpenRAIL-M）。Supertonic-3 で作った音声を公開するときは、ライセンスにより機械生成コンテンツであることを明示する必要があります。
 - 一部の依存関係はコピーレフトです。利用者のマシンにインストールされるだけで、このプロジェクトは再配布しません。
   - `soynlp`（GPL-3.0）: aligner 環境の `qwen-asr` が必要とする
@@ -29,6 +31,7 @@ Markdown で台本を書くと、ナレーション付きの解説動画がで�
 - Node.js 22+、Yarn 4、[uv](https://docs.astral.sh/uv/)、ffmpeg
 - モデル用のディスク約 15 GB
 - 任意、キャラクター生成用: メモリ 48 GB 以上の Apple Silicon と追加のディスク約 85 GB
+- 任意、AI 動画クリップ用: メモリ 32 GB 以上（48 GB 以上を推奨）の Apple Silicon と追加のディスク約 46 GB（setup には空き約 54 GB が必要）
 
 ## クイックスタート
 
@@ -101,6 +104,7 @@ rm -f ~/.cache/script2video/models/.DS_Store && rmdir ~/.cache/script2video/mode
 | `tts-server start`                                                                                                                                       | コマンドの間も TTS サーバーを起動したままにする                                                                                                 |
 | `services status [--json]`                                                                                                                               | マシンのロック、常駐 TTS サーバー、どのコマンドも持っていないサーバー(止め方)                                                                   |
 | `character import / setup / create / pick / build / review / approve / redo / missing`                                                                   | キャラクターの絵: YMM4 の取り込みと生成（下記）；ツール向けの `--json`（`build --dry-run`、`review`、`missing`）                                |
+| `clip setup / build / review / pick / redo`                                                                                                              | AI 動画クリップ: 準備、夜間の生成、レビューと選択（下記）；`build --dry-run` に `--json`                                                        |
 
 `node packages/cli/dist/main.js <command> …` の形で実行します。`S2V_TTS=mock` を付けると、モデルなしで
 合成した仮の音声で全体を動かせるので、レイアウト作業や CI に便利です。`S2V_NO_OPEN=1` ならページを
@@ -147,7 +151,7 @@ rm -f ~/.cache/script2video/models/.DS_Store && rmdir ~/.cache/script2video/mode
 s2v はこのマシンで一度に一つだけ動かします。合成するコマンド(`tts`、`say`、`voice create/check/refs`、
 `import-recording`、`--frozen-audio` なしの `render`・`snapshot`)はサーバーが最初に必要になったときに
 マシンのロックを取り(合成するものがない `tts` は取りません)、`voice train` と `audio prune` は始めるときに取り、`character setup`・`create`・
-`build` のラウンドは画像生成のために取ります。ほかの処理が持っていればすぐに exit 73 で止まり、理由は stderr の
+`build` のラウンドは画像生成のために、`clip setup`・`clip build` は動画生成のために取ります。ほかの処理が持っていればすぐに exit 73 で止まり、理由は stderr の
 `busy (<reason>): ` で始まる 1 行です(`lock`、`breaking`、`resident`、`orphan`、`changed` — `changed` は
 この実行中に音声ロックか takes の pick が変わったので、もう一度実行)。その行は exit が 73 のときだけ
 読んでください(台本の検査や Python の段階のほかの行が前後に出ることがあります)。誰が何を持っているかは
@@ -529,6 +533,47 @@ node packages/cli/dist/main.js character build characters/mina --layers-only    
 変わったものだけを作り直します。画像ごとに作ったときの定義を記録するので（`provenance.json`）、止まった
 ラウンドは続きから進み、プロンプトを直せばその画像だけを作り直します。TTS サーバーや整列サーバーが
 起動していると生成を始めず（それぞれ数十 GB を使います）、メモリが尽きる前に監視プロセスが止めます。
+
+### AI 動画クリップ（任意、Apple Silicon）
+
+`::video` はファイルを渡す代わりに生成できます。テキストだけから作るか、絵を動かして作ります（LTX-2.5、MLX で実行）。
+生成は遅いので（5 秒のクリップ 1 本に約 6 分）夜間に回し、選ぶまでは何も使われません。
+
+```md
+::video{gen="Early morning street after rain, slow dolly forward, photorealistic" seconds=5 fallback=street.png}
+
+::video{gen="The character waves and smiles" from=chars/mina-front.png}
+```
+
+- `gen=` はプロンプト（英語）です。`seconds=` 2–5（既定 5）、`takes=` ラウンドごとの候補数（1–4、既定 2）、`seed=`、
+  `aspect=`（16:9、9:16、1:1、既定 16:9。そのクリップを映す出力に同じ形がなければ `lint` が知らせます）、`fit=` はクリップがビジュアルより短いときの埋め方です
+  （既定の `slow` は 0.6 倍速まで遅く、`hold` は最後のフレームで止め、`loop` は繰り返し）。
+- `from=` はその絵を動かします（台本フォルダー内の PNG/JPEG。透明部分は `bg=` で塗る、既定は白）。`from=` がなければテキストだけから作ります。
+- クリップを選ぶまでは、レンダーは `fallback=`（なければ `from=` の絵）をゆっくりズームして表示し、どちらもなければ背景だけです。
+  `lint` がどちらかを知らせます。
+
+Apple Silicon の Mac、メモリ 32 GB 以上（48 GB 未満ならメモリ節約モードで少し遅く実行）、ディスク約 46 GB（setup には空き約 54 GB）が必要です。
+モデルは Hugging Face のゲート付きモデルなので、先にモデルページでライセンスに同意してログイン（`uvx --from huggingface_hub hf auth login`）してください。
+
+```sh
+node packages/cli/dist/main.js clip setup --accept-ltx-license       # 環境、ダウンロード、2 秒の試験生成（1 回だけ）
+
+node packages/cli/dist/main.js clip build videos/demo/script.ko.md --dry-run   # 何を作るか、どれくらいかかるか
+node packages/cli/dist/main.js clip build videos/demo/script.ko.md             # 夜間に。ターミナルを閉じても続く
+#    → すべての候補と選ぶコマンドのあるレビューページ
+node packages/cli/dist/main.js clip pick videos/demo/script.ko.md street.1 r0-2 --key 45355b5f
+node packages/cli/dist/main.js clip redo videos/demo/script.ko.md street.1 --key 45355b5f  # もう 1 ラウンド
+node packages/cli/dist/main.js clip review videos/demo/script.ko.md            # ページをもう一度
+```
+
+- クリップは台本の隣の `clips/` にあります。`clips/<key>.mp4` が選んだクリップ（台本と一緒にコミット）、`clips/clips.json` が選択の記録、
+  `clips/.work/` が候補とログです（git は無視）。キーはプロンプト・`from=` の絵・サイズ・長さ・seed で決まるので、同じ `gen=` を使う
+  翻訳台本はクリップを共有し、プロンプトを直すと選び直しになります。
+- `clip build` は Mac をスリープさせず、ターミナルを閉じても続け、候補をメモリを減らして（または GPU watchdog を緩めて）1 回だけ
+  やり直し、入力が壊れた候補は飛ばし、ディスク不足（12 GB）・Ctrl-C・同じ失敗 3 回でその夜の作業を止めます。
+  終わった候補は残るので、もう一度実行すれば残りを作ります。
+- キャラクター生成と同じくマシンのロック（`gen`）を取ります。その間、音声が必要なレンダーは exit 73 で止まり、`--frozen-audio` のレンダーは動きます。
+- `--dry-run --json` はツール向けの計画を出力します: 候補、選んだクリップ、クリップごとの静止の割合、分、フォルダーのどの台本も使わないクリップファイル。
 
 ## 再現可能なレンダリング（Docker）
 

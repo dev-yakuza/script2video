@@ -17,6 +17,7 @@ import {
 } from '@script2video/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { castOptions } from '../src/cast.js';
+import { RESOLVED_ATTRS } from '../src/clips.js';
 import { inspectScript, type InspectResult } from '../src/inspect.js';
 import { loadAudioManifest } from '../src/tts.js';
 
@@ -95,7 +96,7 @@ describe('inspect: closed world', () => {
         const p = join(dir, f.name);
         if (f.isDirectory()) scan(p);
         else if (/\.tsx?$/.test(f.name))
-          for (const m of readFileSync(p, 'utf8').matchAll(/attrs\??\.([a-z]+)\b/g))
+          for (const m of readFileSync(p, 'utf8').matchAll(/attrs\??\.([a-zA-Z]+)\b/g))
             read.add(m[1]!);
       }
     };
@@ -105,8 +106,22 @@ describe('inspect: closed world', () => {
         typeof d.attrs === 'string' ? [] : Object.keys(d.attrs),
       ),
       ...Object.keys(SPEAKER_ATTRS),
+      // filled by the cli after parsing (resolveClips): a script cannot write them
+      ...RESOLVED_ATTRS,
     ]);
     expect([...read].filter((a) => !table.has(a))).toEqual([]);
+    for (const a of RESOLVED_ATTRS)
+      expect(errorsOf(`${FM()}# s\n\n::video{gen="x" ${a}=1}\n\na: 안녕.\n`)).toMatch(
+        /has no attribute/,
+      );
+  });
+
+  it('accepts every generation attribute of a video', () => {
+    expect(
+      errorsOf(
+        `${FM()}# s\n\na: 안녕.\n\n::video{gen="A street" from=a.png bg=#ffffff seconds=3 seed=7 takes=3 fit=hold aspect=9:16 fallback=b.png start=1}\n`,
+      ),
+    ).not.toMatch(/has no attribute|not read|not a number/);
   });
 
   it.each([

@@ -25,7 +25,7 @@ import { CastStrip, CharacterStage } from './Dialogue';
 import { ImageVisual } from './ImageVisual';
 import { InfographicChart, isInfographicChart, StatVisual, StepsVisual } from './infographics';
 import { compose, itemEnter, MotionContext } from './motion';
-import { planScene, type ItemPlan } from '../motion-timing';
+import { planScene, videoMode, type ItemPlan } from '../motion-timing';
 import { measureSubtitles, type ProbeItem, type ProbeResult } from './probe';
 import { ThemeContext, resolveTheme, useTheme } from './theme';
 import { dims, type SceneProps } from './types';
@@ -321,10 +321,24 @@ const SceneComp: React.FC<SceneProps> = ({
                         {...(visual.attrs.unit ? { unit: visual.attrs.unit } : {})}
                         fontFamily={fontFamily}
                       />
-                    ) : visual.type === 'video' && visual.attrs.src ? (
+                    ) : visual.type === 'video' && videoMode(visual.attrs) !== 'blank' ? (
                       <VideoVisual
-                        src={assetPaths[visual.attrs.src] ?? visual.attrs.src}
+                        mode={videoMode(visual.attrs)}
+                        {...(visual.attrs.src
+                          ? { src: assetPaths[visual.attrs.src] ?? visual.attrs.src }
+                          : {})}
                         start={Number(visual.attrs.start ?? 0)}
+                        frames={Number(visual.attrs.clipFrames ?? 0)}
+                        {...(visual.attrs.fit ? { fit: visual.attrs.fit } : {})}
+                        {...(visual.attrs.clipFallback
+                          ? {
+                              fallback:
+                                assetPaths[visual.attrs.clipFallback] ?? visual.attrs.clipFallback,
+                            }
+                          : {})}
+                        span={Math.max(1, xf.extendTo - from)}
+                        shown={Math.max(1, to - from)}
+                        inset={g.mode === 'none' ? area.bottom : 0}
                       />
                     ) : visual.type === 'quote' ? (
                       <QuoteVisual

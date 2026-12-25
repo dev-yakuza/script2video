@@ -736,7 +736,11 @@ export function renderedImages(script: Script): RenderedFile[] {
             video: true,
             line: b.line,
           });
-        else if (b.type === 'gallery' || b.type === 'split')
+        else if (b.type === 'video' && b.attrs.gen !== undefined) {
+          // what a render draws until a clip is picked (videogen plan 7)
+          const still = b.attrs.fallback ?? b.attrs.from;
+          if (still) add({ src: still, place: '::video fallback', video: false, line: b.line });
+        } else if (b.type === 'gallery' || b.type === 'split')
           for (const im of b.images ?? [])
             add({
               src: im.src,
@@ -809,6 +813,8 @@ function existenceChecked(script: Script): Set<string> {
         if (b.type === 'gallery' || b.type === 'split')
           for (const im of b.images ?? []) out.add(im.src);
         if (b.type === 'video' && b.attrs.src) out.add(b.attrs.src);
+        // lintClips reports a missing from= (also when it is the fallback)
+        if (b.type === 'video' && b.attrs.gen !== undefined && b.attrs.from) out.add(b.attrs.from);
         continue;
       }
       if (!current) continue;

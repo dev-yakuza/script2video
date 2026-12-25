@@ -1,0 +1,119 @@
+{
+  "$comment": "AI video clips (optional; macOS on Apple silicon; videogen plan 5). The model is gated on Hugging Face: accept the LTX-2 Community License on the model page and log in (hf auth login or HF_TOKEN), then: s2v clip setup --accept-ltx-license. Folder: $S2V_MODELS_DIR/<name>__<revision[:12]>. Only the distilled pipeline's files are listed (allow_patterns); every file's sha256 is checked before the folder is marked complete.",
+  "model": {
+    "name": "ltx-2.5-mlx-q8",
+    "repo": "dgrauet/ltx-2.5-mlx-q8",
+    "revision": "746ca9aacb697d2c739f544d68b584214dedcc75",
+    "license": "LTX-2 Community License Agreement",
+    "license_url": "https://huggingface.co/dgrauet/ltx-2.5-mlx-q8/blob/746ca9aacb697d2c739f544d68b584214dedcc75/LICENSE",
+    "text_encoder": "gemma4",
+    "size_gb": 45.2,
+    "files": {
+      "audio_vae.safetensors": {
+        "sha256": "847a62b7b20691a55fe9c097f5d745eb4bbcc1f68bdeeb570140dfeec5175624",
+        "bytes": 106510732
+      },
+      "chat_template.jinja": {
+        "sha256": "36e3a42e5cf14cd0020e72d92e1fdd9970f59b82170e421f0cbe1bb42bead3f0",
+        "bytes": 17466
+      },
+      "connector.safetensors": {
+        "sha256": "dd1273769b8b7ada9edd3887999c8384d2357f91cce21ad4ac09f5816b2d70d5",
+        "bytes": 4032375032
+      },
+      "duration_head.safetensors": {
+        "sha256": "9b2d78ade8aced87586523c795b8b76c6241516b8ea7bf969b6fa5818f0e1604",
+        "bytes": 3808466
+      },
+      "embedded_config.json": {
+        "sha256": "880a7c558adab874ea6b2e4f7f463e9343bc241caa05dddc3c0ce12d1af87cd1",
+        "bytes": 2557
+      },
+      "generation_config.json": {
+        "sha256": "c70f87dc2995fc43406c0bcfb41b69c6d31c2d0c033fa09e536ffabc091ae24c",
+        "bytes": 255
+      },
+      "LICENSE": {
+        "sha256": "f73a218c7d5acb02e607d6ac3b1ae11f26b346f08674e0cbad3f0f0e600244e1",
+        "bytes": 34441
+      },
+      "processor_config.json": {
+        "sha256": "6b938e76555b3e9946890770e1abcd442a4718f34041a58e8139dc8ad34545c9",
+        "bytes": 1382
+      },
+      "quantize_config.json": {
+        "sha256": "d9ae9dd7531ba373b9bb91c93782e425b2223b9b68ea6e83a765c566de533b20",
+        "bytes": 213
+      },
+      "README.md": {
+        "sha256": "4ae56d7c5b7467aca173437dd39a5518829b57998e249cdc60b54a930dcdb9b3",
+        "bytes": 2410
+      },
+      "spatial_upscaler_x2_v1_0_config.json": {
+        "sha256": "c0646d97bf1bc3fa6e66ec7d17f16ef31b717e64bf86474b7dc3993b6c42346a",
+        "bytes": 275
+      },
+      "spatial_upscaler_x2_v1_0.safetensors": {
+        "sha256": "a6306165ccd89cc55833d88cf0b8713b1a80e968bbe87fa28ac5d458403dc240",
+        "bytes": 995745336
+      },
+      "split_model.json": {
+        "sha256": "c14f2ec20fe61ec610aa349be049adbf84225d51146e089b7600b489d1814d6b",
+        "bytes": 1028
+      },
+      "temporal_upscaler_x2_v1_0_config.json": {
+        "sha256": "f890af9e95cde921d6e2eb6c334742a81c53c25c3fdc817b4b363622e2c08f3f",
+        "bytes": 273
+      },
+      "temporal_upscaler_x2_v1_0.safetensors": {
+        "sha256": "4ec58030a2430566ee5fb4ed8b3f24500b098758f967f7c68569b7cb42aed1ea",
+        "bytes": 261945832
+      },
+      "text_encoder_config.json": {
+        "sha256": "93adb89db8aebd1f9b1a0e897d5ffff1014ac30a1e9f9c2756134c628ac86a63",
+        "bytes": 4377
+      },
+      "text_encoder.safetensors": {
+        "sha256": "1becd18288424a5aa9d66c5e182092dde40277bcf2db38a1c64b150b85d76016",
+        "bytes": 16013053557
+      },
+      "tokenizer_config.json": {
+        "sha256": "2440d3d0e82adc20d849630ff13c008d852b2e41545a785bb1deb449c9cbac68",
+        "bytes": 2749
+      },
+      "tokenizer.json": {
+        "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f",
+        "bytes": 32169626
+      },
+      "transformer-distilled.safetensors": {
+        "sha256": "451105f92aab7f6809a02e8cfc4959279e2ecbf64c8162c68f23012bd33add2c",
+        "bytes": 20595222296
+      },
+      "vae_decoder_av.safetensors": {
+        "sha256": "9a2c5fc6b8cd6349188d0d8295223f9ed70ea1362ed3f94e9dab10d991db9268",
+        "bytes": 834306032
+      },
+      "vae_decoder_conv.safetensors": {
+        "sha256": "c81bc87c8739fbcafb8c33c66b8351ef5232f3a66ea347914f85619d67b206b5",
+        "bytes": 814351176
+      },
+      "vae_encoder_av.safetensors": {
+        "sha256": "5d627fb2c2e6e958fe5bf4b36ca05ea6a54d9db469f8f2b228925c895cdbcd96",
+        "bytes": 637886994
+      },
+      "vae_encoder_conv.safetensors": {
+        "sha256": "5e1be85f6d31ec059853077101ff673fd6c37f3057194432a8b6f1117e2795fd",
+        "bytes": 637887026
+      },
+      "vocoder.safetensors": {
+        "sha256": "da8635f84dc97d35aad860810ca86a2fad8e5f4df8073fff23a4d5d5043ea506",
+        "bytes": 258315824
+      }
+    }
+  },
+  "runner": {
+    "repo": "https://github.com/dgrauet/ltx-2-mlx",
+    "revision": "cfdb10dcae50a1eb444c1412bb059a9c823c24ae",
+    "license": "MIT"
+  }
+}

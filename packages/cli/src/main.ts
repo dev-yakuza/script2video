@@ -35,6 +35,11 @@
  *   s2v character redo <dir> <item>... [--seed N]
  *   s2v character missing <script.md> [--apply] [--json]
  *   s2v character import <ymm4 folder|zip> --out <characters/id> [--name <character>]
+ *   s2v clip setup --accept-ltx-license [--max-memory-gb N]   (optional AI video clips; Apple silicon)
+ *   s2v clip build <script.md> [--dry-run [--json]] [--takes N] [--max-memory-gb N] [--no-open]   (overnight)
+ *   s2v clip review <script.md> [--no-open]
+ *   s2v clip pick <script.md> <clip> <rN-n> --key <8 hex>
+ *   s2v clip redo <script.md> <clip> --key <8 hex>
  *   s2v new <dir> [--lang ko|ja|en]   (a new video folder with a starter script)
  *   s2v pick <image>   (mark a spot on an image)
  *   s2v doctor   (is this machine ready?)
@@ -43,7 +48,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -82,6 +87,18 @@ import { checkSubtitles } from './check.js';
 import { importCharacter } from './character-import.js';
 import { ExitError } from './errors.js';
 import { defaultMemoryLimitGb, setupImagegen } from './imagegen.js';
+import { setupVideogen } from './videogen.js';
+import { resolveClips } from './clips.js';
+import { frozenShares, lintClipDrift, lintClips } from './lint-clips.js';
+import {
+  clipBuild,
+  clipPick,
+  clipRedo,
+  planBuild,
+  planJson,
+  planText,
+  writeReview,
+} from './clip-commands.js';
 import {
   approveItems,
   buildCharacter,
@@ -155,7 +172,7 @@ import { runCapture } from './capture/index.js';
 import { acquireHeavy } from './heavy-lock.js';
 import { acquireActors } from './actor-lock.js';
 import { servicesStatus, printServicesStatus } from './services-status.js';
-import { runMain } from './shutdown.js';
+import { runMain, signalledBy } from './shutdown.js';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -195,6 +212,7 @@ function loadWithDiagnostics(path: string, keepGoing = false) {
     }
     all.push(
       ...lintAssets(script, dirname(path)),
+      ...lintClips(script, dirname(path), manifest ? { manifest } : {}),
       ...lintImageFormats(script, dirname(path)),
       ...lintCast(script, dirname(path)),
       ...lintSubtitleFonts(script, dirname(path)),
@@ -211,8 +229,12 @@ function loadWithDiagnostics(path: string, keepGoing = false) {
   if (script?.meta.translationOf) {
     const originalPath = resolve(dirname(path), script.meta.translationOf);
     const original = parseScript(readFileSync(originalPath, 'utf8')).script;
-    if (original) all.push(...lintTranslation(script, original, script.meta.translationOf));
-    else
+    if (original) {
+      all.push(...lintTranslation(script, original, script.meta.translationOf));
+      // allowDrift turns this off too (the same meaning as for the rest of the drift check)
+      if (!script.meta.allowDrift)
+        all.push(...lintClipDrift(script, original, dirname(path), dirname(originalPath)));
+    } else
       all.push({
         severity: 'error',
         code: 'translation-source',
@@ -456,6 +478,87 @@ async function main(): Promise<void> {
     }
     usage();
   }
+  if (command === 'clip') {
+    const [sub, src] = positionals;
+    if (sub === 'setup' && !src) {
+      const { values } = parseFor('clip setup', rest);
+      await setupVideogen(REPO_ROOT, {
+        accept: values['accept-ltx-license'],
+        maxGb: memoryLimit(values['max-memory-gb']),
+        log: (m) => console.error(m),
+      });
+      return;
+    }
+    const log = (m: string) => console.error(m);
+    const items = positionals.slice(2);
+    if (sub === 'build' && src && items.length === 0) {
+      const { values } = parseFor('clip build', rest);
+      if (values.json && !values['dry-run'])
+        throw new UsageError('s2v clip build: --json needs --dry-run');
+      const takes = values.takes === undefined ? undefined : Number(values.takes);
+      if (takes !== undefined && (!Number.isInteger(takes) || takes < 1 || takes > 4))
+        throw new UsageError('s2v clip build: --takes must be 1 to 4');
+      const path = resolve(src);
+      const script = load(path);
+      // the folder's other scripts share clips/: their clips are not "unused"
+      const others = !values['dry-run']
+        ? []
+        : readdirSync(dirname(path))
+            .filter((f) => f.endsWith('.md') && resolve(dirname(path), f) !== path)
+            .flatMap((f) => {
+              try {
+                const s = parseScript(readFileSync(join(dirname(path), f), 'utf8')).script;
+                return s ? [s] : [];
+              } catch {
+                return [];
+              }
+            });
+      if (values['dry-run']) {
+        const plan = planBuild(script, dirname(path), {
+          others,
+          ...(takes === undefined ? {} : { takes }),
+        });
+        let manifest: AudioManifest | undefined;
+        try {
+          manifest = loadAudioManifest(path, script.meta.lang);
+        } catch {
+          // no audio yet: spans are estimated from the text
+        }
+        const frozen = frozenShares(script, manifest);
+        if (values.json) console.log(JSON.stringify(planJson(plan, frozen), null, 2));
+        else for (const l of planText(plan, frozen)) console.log(l);
+        return;
+      }
+      const r = await clipBuild(script, path, {
+        repoRoot: REPO_ROOT,
+        maxGb: memoryLimit(values['max-memory-gb']),
+        ...(takes === undefined ? {} : { takes }),
+        open: !values['no-open'],
+        log,
+      });
+      // after a signal the command ends as signalled (128 + n), as everywhere else
+      if (!signalledBy()) process.exitCode = r.exitCode;
+      return;
+    }
+    if (sub === 'review' && src && items.length === 0) {
+      const { values } = parseFor('clip review', rest);
+      const path = resolve(src);
+      const page = writeReview(load(path), path);
+      console.error(`review: ${page}`);
+      if (!values['no-open']) openPage(page);
+      return;
+    }
+    if ((sub === 'pick' && items.length === 2) || (sub === 'redo' && items.length === 1)) {
+      const { values } = parseFor(sub === 'pick' ? 'clip pick' : 'clip redo', rest);
+      if (!src || values.key === undefined) usage();
+      const path = resolve(src);
+      const script = load(path);
+      if (sub === 'pick') await clipPick(script, path, items[0]!, items[1]!, values.key!, log);
+      else clipRedo(script, path, items[0]!, values.key!, log);
+      return;
+    }
+    usage();
+  }
   if (command === 'character') {
     const [sub, src] = positionals;
     const log = (m: string) => console.error(m);
@@ -661,13 +764,15 @@ async function main(): Promise<void> {
         log,
       });
       if (tts.synthesized > 0) log(`tts: synthesized ${tts.synthesized}, reused ${tts.reused}`);
-      const { timeline } = buildTimeline(
+      const { timeline: built } = buildTimeline(
         script,
         outputName,
         toAudioManifest(tts.manifest, tts.lockDir),
         fps,
         rhythmOpts,
       );
+      // generated videos: the picked clip, the fallback image, or nothing (videogen plan 6)
+      const timeline = resolveClips(built, script, dirname(path));
       // its own work folder: a render of the same output may run beside it (S6)
       const workDir = join(
         cacheDirOf(REPO_ROOT, 'render', path),
@@ -937,13 +1042,15 @@ async function main(): Promise<void> {
       });
       for (const w of tts.warnings) log(`warning: ${w}`);
       log(`tts: synthesized ${tts.synthesized}, reused ${tts.reused}`);
-      const { timeline, issues } = buildTimeline(
+      const { timeline: built, issues } = buildTimeline(
         script,
         outputName,
         toAudioManifest(tts.manifest, tts.lockDir),
         fps,
         rhythmOpts,
       );
+      // generated videos, by the whole script's clip ids (videogen plan 6)
+      const timeline = resolveClips(built, full, dirname(path));
       for (const i of issues) log(`warning: ${i.sentenceId}: ${i.message}`);
       // maxDuration is the whole output's rule, not a clip's
       const long = picked

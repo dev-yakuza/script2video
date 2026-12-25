@@ -53,6 +53,9 @@ export function referencedImages(timeline: Timeline): string[] {
     for (const v of s.visuals)
       if ((v.visual.type === 'image' || v.visual.type === 'video') && v.visual.attrs.src)
         out.add(v.visual.attrs.src);
+      // a generated video not picked yet: its fallback picture (resolved by the cli)
+      else if (v.visual.type === 'video' && v.visual.attrs.clipFallback)
+        out.add(v.visual.attrs.clipFallback);
       else if (v.visual.type === 'gallery' || v.visual.type === 'split')
         for (const im of v.visual.images ?? []) out.add(im.src);
   // Images a cue switches to (`show=`).

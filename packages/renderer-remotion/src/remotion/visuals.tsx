@@ -7,9 +7,11 @@ import {
   continueRender,
   delayRender,
   Easing,
+  Freeze,
   Img,
   interpolate,
   interpolateColors,
+  Loop,
   OffthreadVideo,
   staticFile,
   useCurrentFrame,
@@ -32,6 +34,8 @@ import {
   CHART_GROW,
   CHART_STEP,
   cubicOut,
+  fitPlan,
+  stillZoom,
   HL_FRAMES,
   highlightsItem,
   OFF_ENTER,
@@ -1001,18 +1005,94 @@ export const ChartVisual: React.FC<{
   );
 };
 
-/** `::video{src=clip.mp4}`: a muted clip fitted into the visual area (`start=` seconds in). */
-export const VideoVisual: React.FC<{ src: string; start?: number }> = ({ src, start = 0 }) => {
+const FILL: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'contain' };
+
+/**
+ * `::video`: a muted clip fitted into the visual area (padding 40; `inset` keeps the bottom free
+ * for the subtitles where nothing else does, as ImageVisual's fit box). What it draws is
+ * videoMode's: `plain` (`src=`, from `start=` seconds), `picked` (a generated clip fitted to its
+ * span by `fit=`, fitPlan), `fallback` (the still picture, zooming slowly while shown), `blank`
+ * (nothing: the background; lint warns).
+ */
+export const VideoVisual: React.FC<{
+  mode: 'plain' | 'picked' | 'fallback' | 'blank';
+  src?: string;
+  start?: number;
+  /** Generated clips: source frames (24 fps) and `fit=`. */
+  frames?: number;
+  fit?: string;
+  /** The fallback picture (staged path). */
+  fallback?: string;
+  /** Frames on screen (the Sequence, with the crossfade tail) and shown alone (without it). */
+  span: number;
+  shown: number;
+  inset?: number;
+}> = ({ mode, src, start = 0, frames = 0, fit, fallback, span, shown, inset = 0 }) => {
   const { fps } = useVideoConfig();
-  return (
-    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', padding: 40 }}>
-      <OffthreadVideo
-        src={staticFile(src)}
-        muted
-        trimBefore={Math.round(start * fps)}
-        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-      />
+  const frame = useCurrentFrame();
+  const box: React.CSSProperties = {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 40,
+    paddingBottom: 40 + inset,
+  };
+  // a still zooms inside its box, cut at the box's edge
+  const still = (zoom: number, child: React.ReactNode) => (
+    <AbsoluteFill style={box}>
+      <div style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
+        <div style={{ width: '100%', height: '100%', transform: `scale(${zoom})` }}>{child}</div>
+      </div>
     </AbsoluteFill>
+  );
+  if (mode === 'fallback' && fallback)
+    return still(stillZoom(frame, shown), <Img src={staticFile(fallback)} style={FILL} />);
+  if (!src || (mode !== 'plain' && mode !== 'picked')) return null;
+  if (mode === 'plain')
+    return (
+      <AbsoluteFill style={box}>
+        <OffthreadVideo
+          src={staticFile(src)}
+          muted
+          trimBefore={Math.round(start * fps)}
+          style={FILL}
+        />
+      </AbsoluteFill>
+    );
+  const plan = fitPlan({
+    spanFrames: span,
+    fps,
+    clipFrames: frames,
+    startSec: start,
+    ...(fit ? { fit } : {}),
+  });
+  const video = (
+    <OffthreadVideo
+      src={staticFile(src)}
+      muted
+      trimBefore={plan.trimBefore}
+      playbackRate={plan.rate}
+      style={FILL}
+    />
+  );
+  if (plan.loopFrames !== null)
+    return (
+      <AbsoluteFill style={box}>
+        <Loop durationInFrames={plan.loopFrames} layout="none">
+          {video}
+        </Loop>
+      </AbsoluteFill>
+    );
+  const freezeAt = plan.freezeAt;
+  // after the last source frame: the same video held (no PNG), zooming slowly while shown
+  const zoom = freezeAt === null ? 1 : stillZoom(frame - freezeAt, Math.max(1, shown - freezeAt));
+  return still(
+    zoom,
+    <Freeze
+      frame={plan.freezeFrame}
+      active={freezeAt === null ? false : (f: number) => f >= freezeAt}
+    >
+      {video}
+    </Freeze>,
   );
 };
 

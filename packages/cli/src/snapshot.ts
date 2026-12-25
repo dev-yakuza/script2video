@@ -39,18 +39,32 @@ export function snapshotFrames(
     const legacy =
       s.cues.length > 0 ? Math.min(...s.cues.map((c) => c.frame)) + CUE_SETTLE_FRAMES : middle;
     const planned = planScene(s, animation);
+    // a generated video with nothing to show (no clip, no fallback) draws the background only
+    const shows = (i: number) =>
+      planned.segments[i]!.drawn &&
+      !!planned.plans[i] &&
+      planned.segments[i]!.visual.attrs.clipState !== 'none';
     const drawnAt = (frame: number) =>
-      planned.segments.findIndex(
-        (g, i) => g.drawn && planned.plans[i] && frame >= g.from && frame < g.to,
-      );
-    if (!planned.segments.some((g) => g.drawn)) return { sceneId: s.id, frame: legacy };
+      planned.segments.findIndex((g, i) => shows(i) && frame >= g.from && frame < g.to);
+    if (!planned.segments.some((_, i) => shows(i))) return { sceneId: s.id, frame: legacy };
     // the earliest cue; the first of equal frames
     let first = -1;
     s.cues.forEach((c, k) => {
       if (first < 0 || c.frame < s.cues[first]!.frame) first = k;
     });
-    const owner = first >= 0 ? planned.cueOwners[first] : null;
-    const gi = owner ? owner.segment : drawnAt(middle);
+    const cueOwner = first >= 0 ? planned.cueOwners[first] : null;
+    const owner = cueOwner && shows(cueOwner.segment) ? cueOwner : null;
+    // the middle in a blank video: the first segment that shows something instead
+    const blankAt = (frame: number) =>
+      planned.segments.some(
+        (g, i) => g.drawn && planned.plans[i] && !shows(i) && frame >= g.from && frame < g.to,
+      );
+    const atMiddle = drawnAt(middle);
+    const gi = owner
+      ? owner.segment
+      : atMiddle < 0 && blankAt(middle)
+        ? planned.segments.findIndex((_, i) => shows(i))
+        : atMiddle;
     if (gi < 0) return { sceneId: s.id, frame: legacy };
     const g = planned.segments[gi]!;
     const plan = planned.plans[gi]!;

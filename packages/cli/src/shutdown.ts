@@ -32,6 +32,9 @@ let signalledWith: NodeJS.Signals | null = null;
 let watching = 0;
 const handlers = new Map<NodeJS.Signals, () => void>();
 let onExit: (() => void) | null = null;
+/** ignoreHangup(): SIGHUP (the terminal closed) is not a stop (videogen plan 5, overnight). */
+let hupIgnored = false;
+const noop = () => {};
 
 export const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 export const signalCode = (sig: NodeJS.Signals) => 128 + (constants.signals[sig] ?? 0);
@@ -216,7 +219,25 @@ export function runMain(main: () => Promise<void>, codeOf: (e: unknown) => numbe
   );
 }
 
+/**
+ * From now until the process ends, a closed terminal does not stop it: SIGHUP is neither a stop
+ * nor counted as a first signal (a later Ctrl-C or SIGTERM keeps its grace). Node's default for an
+ * unhandled SIGHUP is to exit (and Node undoes nohup's SIG_IGN), so a listener stays on. Writes
+ * to the closed terminal (EIO / EPIPE) are ignored: output goes on to the log file.
+ */
+export function ignoreHangup(): void {
+  if (hupIgnored) return;
+  hupIgnored = true;
+  process.on('SIGHUP', noop);
+  process.stdout.on('error', noop);
+  process.stderr.on('error', noop);
+  arm();
+}
+
+export const hangupIgnored = (): boolean => hupIgnored;
+
 function onSignal(sig: NodeJS.Signals): void {
+  if (sig === 'SIGHUP' && hupIgnored) return;
   const kind = sortSignal(sig);
   if (kind === 'duplicate') return;
   noteSignal(sig);
@@ -258,6 +279,12 @@ export function arm(): void {
 /** Tests: forget everything and take the handlers off. */
 export function resetShutdownForTests(): void {
   for (const [sig, h] of handlers) process.off(sig, h);
+  if (hupIgnored) {
+    process.off('SIGHUP', noop);
+    process.stdout.off('error', noop);
+    process.stderr.off('error', noop);
+  }
+  hupIgnored = false;
   handlers.clear();
   if (onExit) process.off('exit', onExit);
   onExit = null;

@@ -32,7 +32,8 @@ export { castsIn, outputScenes };
 
 export const HASH_VERSIONS = [1] as const;
 
-export type Kind = 'text' | 'voice' | 'presentation' | 'asset' | 'structure';
+/** `generation`: what a generated clip is made from (videogen plan 7) — never hashed: the picked clip is. */
+export type Kind = 'text' | 'voice' | 'presentation' | 'asset' | 'structure' | 'generation';
 
 type KnownDirective = (typeof KNOWN_DIRECTIVES)[number];
 type Placement = 'inline' | 'leaf' | 'container';
@@ -52,7 +53,20 @@ export const DIRECTIVES: Record<
   },
   video: {
     placement: 'leaf',
-    attrs: { src: 'asset', start: 'presentation', appear: 'presentation' },
+    attrs: {
+      src: 'asset',
+      start: 'presentation',
+      appear: 'presentation',
+      fit: 'presentation',
+      gen: 'generation',
+      from: 'generation',
+      bg: 'generation',
+      seconds: 'generation',
+      seed: 'generation',
+      takes: 'generation',
+      aspect: 'generation',
+      fallback: 'generation',
+    },
   },
   thumbnail: { placement: 'leaf', attrs: { src: 'asset' } },
   bullets: { placement: 'container', attrs: { appear: 'presentation', reveal: 'presentation' } },
@@ -723,6 +737,7 @@ export function presentationAttrs(
     if (out.kenburns !== 'off') delete out.kenburns;
   }
   if (name === 'video' && out.start === 0) delete out.start;
+  if (name === 'video' && (out.fit === 'slow' || attrs.gen === undefined)) delete out.fit;
   if (name === 'split' && out.side !== 'right') delete out.side;
   // motion plan 4.2: the defaults equal leaving them out
   if (out.appear === 'auto') delete out.appear;

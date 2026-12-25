@@ -66,6 +66,8 @@ import {
 import { readPicks } from './picks.js';
 import { versionInfo } from './version.js';
 
+import { fileSha, resolveAll } from './clips.js';
+
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 const hashOf = (value: unknown) => sha256(canonical(value));
 
@@ -221,6 +223,8 @@ export function inspectScript(
   // the faces a character can draw decide which face an emotion line shows (as in render)
   enrichCast(script, scriptDir);
   const files = new Files(scriptDir);
+  let resolvedClips: ReturnType<typeof resolveAll> | undefined;
+  const clipsOf = () => (resolvedClips ??= resolveAll(script, scriptDir));
   const reasons: Record<string, string[]> = {};
 
   // ---------- content ----------
@@ -447,11 +451,23 @@ export function inspectScript(
           if (b.kind === 'visual') {
             if (b.type === 'thumbnail') return [];
             const assetKind = b.type === 'video' ? 'video' : 'image';
+            // a generated video's picture is its resolved state (videogen plan 7): the picked
+            // clip's content, the fallback image, or nothing; its generation attributes are not
+            // hashed (a new prompt changes nothing until a clip is picked for it)
+            const r = clipsOf().get(b);
+            const clip = r
+              ? r.state === 'picked'
+                ? `picked:${fileSha(join(scriptDir, r.src!))}`
+                : r.state === 'fallback'
+                  ? `fallback:${files.sha(r.fallback!, 'image')}`
+                  : 'none'
+              : undefined;
             return [
               {
                 v: b.type,
                 attrs: presentationAttrs(b.type as never, b.attrs, (p) => files.sha(p, assetKind)),
                 images: b.images?.map((im) => files.sha(im.src, 'image')),
+                ...(clip ? { clip } : {}),
               },
             ];
           }
