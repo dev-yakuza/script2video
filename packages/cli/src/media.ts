@@ -188,8 +188,10 @@ export async function integratedLoudness(
     '-i',
     path,
     '-af',
-    // framelog=quiet: no per-100 ms log line (an hour of audio would flood stderr).
-    'ebur128=peak=true:framelog=quiet',
+    // framelog=verbose: the per-100 ms lines go to the verbose level, below ffmpeg's default info level, so
+    // they are not printed (an hour of audio would flood stderr). `quiet` would be clearer, but ffmpeg 5.1
+    // (Debian 12, the Docker image) does not accept it.
+    'ebur128=peak=true:framelog=verbose',
     '-f',
     'null',
     '-',
