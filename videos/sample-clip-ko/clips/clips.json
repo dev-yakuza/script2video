@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "clips": {
+    "b274a5e48495cea1": {
+      "round": 0,
+      "pick": "r0-2",
+      "picked_from": {
+        "clipId": "boat.1",
+        "promptSha": "aedc1dc44ea19c7deb998df32dc69b7da4785a937eb22fab107f5ccf42927f69",
+        "from": "assets/paper-boat.png",
+        "model": "746ca9aacb697d2c739f544d68b584214dedcc75",
+        "runner": "cfdb10dcae50a1eb444c1412bb059a9c823c24ae"
+      }
+    },
+    "ea32c1ff2f426fce": {
+      "round": 0,
+      "pick": "r0-2",
+      "picked_from": {
+        "clipId": "street.1",
+        "promptSha": "935442ca7daf7c5605975391d75f9568ae94f62fb0ef168fcf0e04db9ec4c087",
+        "model": "746ca9aacb697d2c739f544d68b584214dedcc75",
+        "runner": "cfdb10dcae50a1eb444c1412bb059a9c823c24ae"
+      }
+    }
+  }
+}

@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "lang": "ko",
+  "entries": {
+    "6ebedfba1bb73abef3b65b1f": {
+      "src": "6ebedfba1bb73abef3b65b1f.wav",
+      "duration": 2.1749,
+      "words": [
+        {
+          "text": "이",
+          "start": 0,
+          "end": 0.16
+        },
+        {
+          "text": "장면",
+          "start": 0.16,
+          "end": 0.56
+        },
+        {
+          "text": "은",
+          "start": 0.56,
+          "end": 0.8
+        },
+        {
+          "text": "촬영",
+          "start": 0.8,
+          "end": 1.12
+        },
+        {
+          "text": "한",
+          "start": 1.12,
+          "end": 1.28
+        },
+        {
+          "text": "영상",
+          "start": 1.28,
+          "end": 1.6
+        },
+        {
+          "text": "이",
+          "start": 1.6,
+          "end": 1.68
+        },
+        {
+          "text": "아닙니다",
+          "start": 1.68,
+          "end": 2.16
+        }
+      ],
+      "heard": "이 장면은 촬영한 영상이 아닙니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "4305538624470456000",
+      "attempt": 0,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 239.8,
+      "ending": -2.14,
+      "sim": 0.9806,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "41d8ea0f48e5bc8873210883",
+      "pickKey": "dd887865472a00e2f5a257c2",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 239.8,
+          "raw": null,
+          "ending": null,
+          "rate": 6.48
+        }
+      }
+    },
+    "7a066275ea306e4559302d70": {
+      "src": "7a066275ea306e4559302d70.wav",
+      "duration": 3.3283,
+      "words": [
+        {
+          "text": "한",
+          "start": 0,
+          "end": 0.24
+        },
+        {
+          "text": "줄의",
+          "start": 0.24,
+          "end": 0.64
+        },
+        {
+          "text": "영어",
+          "start": 0.64,
+          "end": 0.88
+        },
+        {
+          "text": "설명",
+          "start": 0.88,
+          "end": 1.28
+        },
+        {
+          "text": "으로",
+          "start": 1.28,
+          "end": 1.68
+        },
+        {
+          "text": "밤사이",
+          "start": 1.76,
+          "end": 2.24
+        },
+        {
+          "text": "만든",
+          "start": 2.24,
+          "end": 2.64
+        },
+        {
+          "text": "클립입니다",
+          "start": 2.64,
+          "end": 3.2
+        }
+      ],
+      "heard": "한 줄의 영어 설명으로 밤사이 만든 클립입니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "152133797156298460",
+      "attempt": 0,
+      "pauseRemoved": 0,
+      "checks": [],
+      "f0": 254.1,
+      "ending": 2.6,
+      "sim": 0.9842,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "305e775262913cb3ac20baed",
+      "pickKey": "9595a95a6d94702d93424cb5",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 254.1,
+          "raw": null,
+          "ending": null,
+          "rate": 5.94
+        }
+      }
+    },
+    "8a43a65e6a013427591bb849": {
+      "src": "8a43a65e6a013427591bb849.wav",
+      "duration": 4.3574,
+      "words": [
+        {
+          "text": "이번",
+          "start": 0,
+          "end": 0.4
+        },
+        {
+          "text": "에는",
+          "start": 0.4,
+          "end": 0.72
+        },
+        {
+          "text": "직접",
+          "start": 1.04,
+          "end": 1.52
+        },
+        {
+          "text": "그린",
+          "start": 1.6,
+          "end": 2.08
+        },
+        {
+          "text": "그림",
+          "start": 2.08,
+          "end": 2.4
+        },
+        {
+          "text": "한",
+          "start": 2.4,
+          "end": 2.64
+        },
+        {
+          "text": "장을",
+          "start": 2.64,
+          "end": 2.88
+        },
+        {
+          "text": "움직였습니다",
+          "start": 3.36,
+          "end": 4.32
+        }
+      ],
+      "heard": "이번에는 직접 그린 그림 한 장을 움직였습니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "6067388749060352000",
+      "attempt": 1,
+      "pauseRemoved": 0.09,
+      "checks": [],
+      "f0": 218.6,
+      "ending": -1.6,
+      "sim": 0.9846,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "4328b755404758b78252b103",
+      "pickKey": "dadddf6d58c392d5ff239d0e",
+      "tried": 1,
+      "takes": {
+        "0": {
+          "ok": false,
+          "f0": 237,
+          "raw": null,
+          "ending": null,
+          "rate": 5.79
+        },
+        "1": {
+          "ok": true,
+          "f0": 218.6,
+          "raw": null,
+          "ending": null,
+          "rate": 4.4
+        }
+      }
+    },
+    "9ed76b96dc9510a3f70b28b8": {
+      "src": "9ed76b96dc9510a3f70b28b8.wav",
+      "duration": 4.1574,
+      "words": [
+        {
+          "text": "후보",
+          "start": 0,
+          "end": 0.32
+        },
+        {
+          "text": "를",
+          "start": 0.32,
+          "end": 0.48
+        },
+        {
+          "text": "여러",
+          "start": 0.48,
+          "end": 0.8
+        },
+        {
+          "text": "개",
+          "start": 0.8,
+          "end": 0.88
+        },
+        {
+          "text": "만들",
+          "start": 0.88,
+          "end": 1.2
+        },
+        {
+          "text": "어",
+          "start": 1.2,
+          "end": 1.28
+        },
+        {
+          "text": "두고",
+          "start": 1.28,
+          "end": 1.84
+        },
+        {
+          "text": "아침",
+          "start": 2.16,
+          "end": 2.56
+        },
+        {
+          "text": "에",
+          "start": 2.56,
+          "end": 2.64
+        },
+        {
+          "text": "마음",
+          "start": 2.64,
+          "end": 2.96
+        },
+        {
+          "text": "에",
+          "start": 2.96,
+          "end": 3.04
+        },
+        {
+          "text": "드는",
+          "start": 3.04,
+          "end": 3.28
+        },
+        {
+          "text": "것을",
+          "start": 3.28,
+          "end": 3.6
+        },
+        {
+          "text": "고릅니다",
+          "start": 3.6,
+          "end": 4.08
+        }
+      ],
+      "heard": "후보를 여러 개 만들어 두고 아침에 마음에 드는 것을 고릅니다.",
+      "cer": 0,
+      "asr": true,
+      "engine": "qwen",
+      "model": "qwen3-tts-1.7b-customvoice",
+      "seed": "5200089417743876000",
+      "attempt": 0,
+      "pauseRemoved": 0.21,
+      "checks": [],
+      "f0": 190.3,
+      "ending": -2,
+      "sim": 0.9844,
+      "voiceRef": "6631287a54ef8d9b",
+      "synthKey": "478ab815e03e7898dc0baa98",
+      "pickKey": "95141fdbb6dd903b6a306fbb",
+      "tried": 0,
+      "takes": {
+        "0": {
+          "ok": true,
+          "f0": 190.3,
+          "raw": null,
+          "ending": null,
+          "rate": 6.13
+        }
+      }
+    }
+  },
+  "sentences": {
+    "street:1:0": "6ebedfba1bb73abef3b65b1f",
+    "street:1:1": "7a066275ea306e4559302d70",
+    "boat:1:0": "8a43a65e6a013427591bb849",
+    "boat:1:1": "9ed76b96dc9510a3f70b28b8"
+  },
+  "env": {
+    "tts": {
+      "id": "script2video-tts",
+      "wrapper_version": "0.4.0",
+      "lock_hash": "1833f658cbb515eb",
+      "models": {
+        "qwen3-tts-1.7b-customvoice": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+        "qwen3-tts-0.6b-customvoice": "85e237c12c027371202489a0ec509ded67b5e4b5",
+        "qwen3-tts-1.7b-voicedesign": "5ecdb67327fd37bb2e042aab12ff7391903235d3",
+        "qwen3-tts-1.7b-base": "fd4b254389122332181a7c3db7f27e918eec64e3",
+        "qwen3-asr-0.6b": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
+        "qwen3-forcedaligner-0.6b": "c7cbfc2048c462b0d63a45797104fc9db3ad62b7",
+        "supertonic-3": "3cadd1ee6394adea1bd021217a0e650ede09a323"
+      },
+      "loaded": [],
+      "device": "mps",
+      "torch": "2.14.1",
+      "transformers": "4.57.3",
+      "uptime_s": 3
+    },
+    "aligner": {
+      "id": "script2video-aligner",
+      "wrapper_version": "0.4.0",
+      "lock_hash": "fa35472df4f8f6d3",
+      "models": {
+        "qwen3-forcedaligner-0.6b": "c7cbfc2048c462b0d63a45797104fc9db3ad62b7",
+        "qwen3-asr-0.6b": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0"
+      },
+      "loaded": [],
+      "device": "mps",
+      "torch": "2.14.1",
+      "transformers": "4.57.6",
+      "uptime_s": 2.9
+    }
+  }
+}
