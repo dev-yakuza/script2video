@@ -147,6 +147,26 @@ jobs:
           path: out/sample-ko/
           retention-days: 7
 
+  # The Docker render image (README "Reproducible renders"): its Debian ffmpeg is older than the
+  # render job's, so options that only newer ffmpeg accepts are caught here. Renders from the
+  # committed audio lock with no network; sample-clip-ko also covers picked generated clips.
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t script2video-render .
+      - name: render sample-clip-ko in the image
+        run: |
+          mkdir -p "$RUNNER_TEMP/docker-out"
+          docker run --rm --network none -v "$PWD/videos:/videos:ro" -v "$RUNNER_TEMP/docker-out:/app/out" \
+            script2video-render render /videos/sample-clip-ko/script.ko.md --output youtube
+          out="$RUNNER_TEMP/docker-out/sample-clip-ko"
+          frames=$(docker run --rm --entrypoint ffprobe -v "$out:/o:ro" script2video-render -v error -count_frames -select_streams v -show_entries stream=nb_read_frames -of csv=p=0 /o/youtube.ko.mp4)
+          echo "frames: $frames"
+          test "$frames" = 591
+          grep -q LTX "$out/youtube.ko.description.md"
+
   # Static checks only: installing torch / MLX and the models is too heavy for CI.
   python:
     runs-on: ubuntu-latest
