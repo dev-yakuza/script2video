@@ -104,7 +104,7 @@ rm -f ~/.cache/script2video/models/.DS_Store && rmdir ~/.cache/script2video/mode
 | `tts-server start`                                                                                                                                       | 명령어 사이에 TTS 서버를 계속 띄워 두기                                                                                                |
 | `services status [--json]`                                                                                                                               | 기기 잠금, 상주 TTS 서버, 어떤 명령도 소유하지 않은 서버(끄는 방법)                                                                    |
 | `character import / setup / create / pick / build / review / approve / redo / missing`                                                                   | 캐릭터 그림: YMM4 가져오기와 생성(아래 참조); 도구용 `--json`(`build --dry-run`, `review`, `missing`)                                  |
-| `clip setup / build / review / pick / redo`                                                                                                              | AI 영상 클립: 준비, 밤샘 생성, 리뷰와 선택(아래 참조); `build --dry-run`에 `--json`                                                    |
+| `clip setup / build / review / pick / unpick / redo / status`                                                                                            | AI 영상 클립: 준비, 밤샘 생성, 리뷰와 선택(아래 참조); `build --dry-run`과 `status`에 `--json`                                         |
 
 `node packages/cli/dist/main.js <command> …` 형태로 실행합니다. `S2V_TTS=mock`을 붙이면 모델 없이
 합성 음성으로 전체를 돌려 볼 수 있어 레이아웃 작업과 CI에 편리합니다. `S2V_NO_OPEN=1`이면 페이지를 열지
@@ -119,22 +119,22 @@ rm -f ~/.cache/script2video/models/.DS_Store && rmdir ~/.cache/script2video/mode
 
 **종료 코드.**
 
-| 코드  | 뜻                                                                                                                                                                                                                                      |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0     | 완료                                                                                                                                                                                                                                    |
-| 1     | 실패: lint 오류, 실패한 검사, `character missing`이 빠진 것을 찾음, 파싱할 수 없는 대본(이때 `--json`은 아무것도 내지 않음)                                                                                                             |
-| 2     | 사용법 또는 준비: 모르는 플래그나 잘못된 값(`--fps abc`, `--lang fr`, 출력에 없는 `--scenes` id, IP 주소인 `capture` URL), `character create`가 채울 `character.yaml`을 씀, 상대 경로 `S2V_STATE_DIR`, 종류가 다른 잠금 토큰; JSON 없음 |
-| 73    | 기기가 바쁨(아래): `busy (<reason>): `로 시작하는 stderr 한 줄이 이유                                                                                                                                                                   |
-| 74    | 다른 명령이 이 캐릭터를 작업 중: `actor busy: `로 시작하는 stderr 한 줄                                                                                                                                                                 |
-| 75    | 메모리 한도(`--max-memory-gb`)에서 멈춤; 다시 실행하면 이어서 함                                                                                                                                                                        |
-| 128+n | 신호로 끝남, 첫 신호의 코드: 130 Ctrl-C(SIGINT), 143 SIGTERM, 129 SIGHUP — 잠금을 쥐거나 서버를 띄운 명령과 `capture`; 다른 명령은 신호 자체로 끝날 수 있음(렌더링 중이면 1)                                                            |
+| 코드  | 뜻                                                                                                                                                                                                                                                                                                |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | 완료; `clip status`는 결과와 상관없이 0으로 끝남(`ready`를 읽으세요)                                                                                                                                                                                                                              |
+| 1     | 실패: lint 오류, 실패한 검사, `character missing`이 빠진 것을 찾음, 파싱할 수 없는 대본(이때 `--json`은 아무것도 내지 않음)                                                                                                                                                                       |
+| 2     | 사용법 또는 준비: 모르는 플래그나 잘못된 값(`--fps abc`, `--lang fr`, 출력에 없는 `--scenes` id, IP 주소인 `capture` URL), `character create`가 채울 `character.yaml`을 씀, 상대 경로 `S2V_STATE_DIR`, 종류가 다른 잠금 토큰, 대본에 없는(또는 수정으로 없어진) `clip build --only` 키; JSON 없음 |
+| 73    | 기기가 바쁨(아래): `busy (<reason>): `로 시작하는 stderr 한 줄이 이유                                                                                                                                                                                                                             |
+| 74    | 다른 명령이 이 캐릭터를 작업 중: `actor busy: `로 시작하는 stderr 한 줄; 또는 다른 s2v가 대본의 `clips/clips.json`을 10초 동안 쓰고 있음(`clip pick`, `unpick`, `redo`)                                                                                                                           |
+| 75    | 메모리 한도(`--max-memory-gb`)에서 멈춤; 다시 실행하면 이어서 함                                                                                                                                                                                                                                  |
+| 128+n | 신호로 끝남, 첫 신호의 코드: 130 Ctrl-C(SIGINT), 143 SIGTERM, 129 SIGHUP — 잠금을 쥐거나 서버를 띄운 명령과 `capture`; 다른 명령은 신호 자체로 끝날 수 있음(렌더링 중이면 1)                                                                                                                      |
 
 두 번째 신호는 명령이 띄운 서버를 죽이고 명령을 바로 끝냅니다. 0.5초 안에 다시 온 같은 신호는 한 번으로
 셉니다(0.5초 안에 일부러 Ctrl-C를 두 번 눌렀다면 한 번 더 누르세요).
 
 **JSON 출력.** 명령의 `--json` 키 이름은 바꾸지 않습니다. 어떤 명령은 snake_case 키를(`inspect`,
-`services status`, `--version`, `snapshot --frames`의 `index.json`), 어떤 명령은 camelCase를(`sentences`,
-`character` 명령들, `capture --text`) 씁니다. 새 필드는 그 명령의 표기를 따르고, 새 명령은 snake_case를
+`services status`, `clip status`, `--version`, `snapshot --frames`의 `index.json`), 어떤 명령은 camelCase를
+(`sentences`, `character` 명령들, `clip build --dry-run`, `capture --text`) 씁니다. 새 필드는 그 명령의 표기를 따르고, 새 명령은 snake_case를
 씁니다. 필드는 늘 수 있으니 모르는 키는 무시하세요. `sentences --json`은 배열입니다.
 
 결과물은 `out/<대본 폴더>/`에 생깁니다(render, snapshot, `direct`·`takes` 페이지). `--out-dir <dir>`을 주면
@@ -209,6 +209,16 @@ s2v와 도구가 같은 곳을 봐야 함)이고 `owner.json`은 `{kind: "tts"|"
 캐릭터를 그리는 출력의 `presentation_by_output` 해시에는 그 출력이 보여 주는 모든 face의 그림(합성이 읽는 파일의
 sha256)이 들어가고, 그림이 없는 face가 있으면 `null`입니다. 단일 이미지(classic) 캐릭터는 framing과
 무관하게 같은 그림입니다.
+
+`inspect --json`의 `clips`에는 생성 영상이 `::video{gen=…}` 하나마다 대본 순서대로 들어갑니다: `clip_id`,
+`scene`, `line`, `outputs`(그 영상을 보여 주는 출력), `key`(pick 키; `from=` 파일이 없으면 `null`),
+`prompt`(정규화한 것)와 `prompt_sha256`, `from`과 `from_sha256`, `fallback`(아무것도 고르지 않았을 때
+보이는 그림), `seconds`, `aspect`, `seed`, `takes`, `state`(`picked`, `fallback`, `none` — `lint`가 보는
+것과 같음), `clip_sha256`(고른 클립), `round`, `pick`, `closed`(AI 영상 클립 참조), `candidates`(현재
+라운드 클립의 `{name, sha256}`), `failed`(현재 라운드에서 실패해 클립이 없는 후보의 `{name, error, exit}`),
+`file_missing`. 닫힌 라운드는 `candidates`와 `failed`가 비어 있고, 그 클립은 참고용으로
+`closed_candidates`에 있습니다. 이 필드들은 어떤 해시도 바꾸지 않습니다(`presentation_by_output`은 여전히
+고른 클립만 따름). 후보 클립은 실행할 때마다 해시합니다(클립당 많아야 몇 개).
 
 ## 대본 쓰기
 
@@ -549,6 +559,7 @@ Apple Silicon Mac, 메모리 32GB 이상(48GB 미만이면 메모리 절약 모�
 모델은 Hugging Face 게이트 모델이므로 먼저 모델 페이지에서 라이선스에 동의하고 로그인(`uvx --from huggingface_hub hf auth login`)하세요.
 
 ```sh
+node packages/cli/dist/main.js clip status                           # 이 기기에서 지금 클립을 만들 수 있나(도구용은 --json)
 node packages/cli/dist/main.js clip setup --accept-ltx-license       # 환경, 다운로드, 2초 시험 생성(한 번만)
 
 node packages/cli/dist/main.js clip build videos/demo/script.ko.md --dry-run   # 무엇을 만들지, 얼마나 걸릴지
@@ -557,6 +568,8 @@ node packages/cli/dist/main.js clip build videos/demo/script.ko.md             #
 node packages/cli/dist/main.js clip pick videos/demo/script.ko.md street.1 r0-2 --key 45355b5f
 node packages/cli/dist/main.js clip redo videos/demo/script.ko.md street.1 --key 45355b5f  # 한 라운드 더
 node packages/cli/dist/main.js clip review videos/demo/script.ko.md            # 페이지 다시 보기
+node packages/cli/dist/main.js clip unpick videos/demo/script.ko.md street.1 --key 45355b5f          # 대체 화면으로 되돌리기
+node packages/cli/dist/main.js clip redo videos/demo/script.ko.md street.1 --key 45355b5f --cancel   # 열린 라운드 닫기
 ```
 
 - 클립은 대본 옆 `clips/`에 있습니다. `clips/<key>.mp4`가 고른 클립(대본과 함께 커밋), `clips/clips.json`이 선택 기록,
@@ -566,7 +579,31 @@ node packages/cli/dist/main.js clip review videos/demo/script.ko.md            #
   시도하고, 입력이 잘못된 후보는 건너뛰며, 디스크가 부족할 때(12GB)·Ctrl-C·같은 실패 세 번이면 그날 밤 작업을 멈춥니다.
   끝난 후보는 남으므로 다시 실행하면 나머지를 만듭니다.
 - 캐릭터 생성처럼 기기 잠금(`gen`)을 잡습니다. 그동안 음성이 필요한 렌더는 exit 73으로 멈추고, `--frozen-audio` 렌더는 됩니다.
-- `--dry-run --json`은 도구용 계획을 출력합니다: 후보, 고른 클립, 클립마다 멈춰 있는 비율, 분, 폴더의 어느 대본도 쓰지 않는 클립 파일.
+- `--dry-run --json`은 도구용 계획을 출력합니다: 후보, 고른 클립, 라운드가 닫힌 키(`closed`), 클립마다 멈춰 있는 비율, 분,
+  폴더의 어느 대본도 쓰지 않는 클립 파일.
+- `--only <key>,<key>`는 그 클립만 만듭니다(`--dry-run`이면 그 클립만 계획). 플래그는 한 번만, 값은 하나이고 키를 쉼표로
+  구분하며, 키는 16자리 hex 전체나 앞 8자리입니다(`--key`와 같음). 키는 `inspect --json`의 `clips`에 있고, `outputs`가 비어
+  있지 않은 키만 줄 수 있습니다(어느 출력도 보여 주지 않는 장면은 만들지 않음). 대본에 없는 키나 수정으로 없어진 키는
+  exit 2입니다. `--only`를 주면 `from=` 파일이 없는 블록은 무시하고(`missingFrom`은 빈 배열), `frozen`도 지정한 클립만
+  담습니다.
+- build가 도는 동안 어떤 클립을 고르거나 취소하거나 redo하면, build는 그 클립의 이전 라운드를 더 만들지 않습니다.
+- `--no-commands`를 주면 `clip review --no-commands`처럼 고르기 명령 없는 리뷰 페이지를 씁니다.
+- 라운드는 그 후보 중 하나를 고르거나 `clip redo --cancel`로 끝납니다. `--cancel`은 고르지 않고 라운드를 닫습니다(이전
+  라운드에서 고른 클립은 그대로, 없으면 대체 화면; 고른 것이 없어도 됨). 라운드 번호는 그대로이고 `clips.json`에 `closed`로
+  기록되어, `build`는 그 라운드를 더 만들지 않고 그 후보는 더 이상 고를 대상이 아니며, 다음 `clip redo`는 새 seed로 다음
+  라운드를 시작합니다. 이미 끝난 라운드에는 아무것도 바꾸지 않습니다(exit 0).
+- `clip unpick`은 클립 선택을 없애 렌더가 다시 대체 화면을 보여 주게 합니다. 클립 파일은 `clips/.work/replaced/`로 옮기고
+  라운드는 그대로입니다. 현재 라운드에서 고른 것을 unpick하면 그 라운드가 다시 열립니다(그 후보를 다시 고를 수 있음). 대체
+  화면으로 두고 끝내려면 `unpick` 다음에 `redo --cancel`을 실행하세요.
+- `clip review --no-commands`는 후보만 있는 페이지를 만듭니다(복사할 고르기 명령 없음). 고르기를 직접 묻는 도구용입니다.
+- `clip status [--json]`은 잠금을 잡지 않고 모델도 올리지 않습니다(`services status`처럼 로컬 TTS·aligner 포트에 서버가
+  응답하는지 묻고, 주인이 죽은 지 1분이 넘은 잠금 찌꺼기를 지울 수 있음): `ready`, `platform_ok`, `ram_gb`, `ram_ok`,
+  `lock`(`videogen.lock.json`에서: `present`, `model`, `model_revision`, `license`, `license_url`, 모델 LICENSE 파일의
+  `license_sha256`, `runner_revision`; 파일이 없거나 읽을 수 없으면 `null`), `model_set_up`(`clip build`가 시작 전에 하는
+  것과 같은 확인), `busy`(`services status`와 같음). 준비 여부와 상관없이 0으로 끝납니다.
+- `clips.json`을 다시 쓸 때 이 s2v가 모르는 키는 최상위든 항목 안이든 그대로 둡니다. s2v 0.17 이하는 그렇지
+  않습니다. 0.17의 `clip pick`이나 `clip redo`는 `closed`를 포함해 그런 키를 모두 버리므로 닫힌 라운드가 다시 열리고(그 후보가 다시 목록에 오름), 0.17의
+  `clip build`는 그 라운드의 빠진 후보를 만듭니다.
 
 ## 재현 가능한 렌더링 (Docker)
 

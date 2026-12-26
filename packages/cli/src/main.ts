@@ -36,10 +36,12 @@
  *   s2v character missing <script.md> [--apply] [--json]
  *   s2v character import <ymm4 folder|zip> --out <characters/id> [--name <character>]
  *   s2v clip setup --accept-ltx-license [--max-memory-gb N]   (optional AI video clips; Apple silicon)
- *   s2v clip build <script.md> [--dry-run [--json]] [--takes N] [--max-memory-gb N] [--no-open]   (overnight)
- *   s2v clip review <script.md> [--no-open]
+ *   s2v clip build <script.md> [--dry-run [--json]] [--takes N] [--only <key,…>] [--max-memory-gb N] [--no-open] [--no-commands]   (overnight)
+ *   s2v clip review <script.md> [--no-open] [--no-commands]
  *   s2v clip pick <script.md> <clip> <rN-n> --key <8 hex>
- *   s2v clip redo <script.md> <clip> --key <8 hex>
+ *   s2v clip unpick <script.md> <clip> --key <8 hex>   (back to the fallback)
+ *   s2v clip redo <script.md> <clip> --key <8 hex> [--cancel]   (a new round | close the open one)
+ *   s2v clip status [--json]   (can this machine make clips now?)
  *   s2v new <dir> [--lang ko|ja|en]   (a new video folder with a starter script)
  *   s2v pick <image>   (mark a spot on an image)
  *   s2v doctor   (is this machine ready?)
@@ -89,11 +91,14 @@ import { ExitError } from './errors.js';
 import { defaultMemoryLimitGb, setupImagegen } from './imagegen.js';
 import { setupVideogen } from './videogen.js';
 import { resolveClips } from './clips.js';
+import { clipStatus, printClipStatus } from './clip-status.js';
 import { frozenShares, lintClipDrift, lintClips } from './lint-clips.js';
 import {
   clipBuild,
   clipPick,
   clipRedo,
+  clipRedoCancel,
+  clipUnpick,
   planBuild,
   planJson,
   planText,
@@ -151,6 +156,7 @@ import {
   langFlag,
   onOff,
   parseFor,
+  parseOnlyFlag,
   parseScenesFlag,
   profileOf,
   USAGE,
@@ -489,6 +495,13 @@ async function main(): Promise<void> {
       });
       return;
     }
+    if (sub === 'status' && !src) {
+      const { values } = parseFor('clip status', rest);
+      const status = await clipStatus(REPO_ROOT);
+      if (values.json) process.stdout.write(`${JSON.stringify(status, null, 2)}\n`);
+      else printClipStatus(status, (m) => process.stdout.write(`${m}\n`));
+      return;
+    }
     const log = (m: string) => console.error(m);
     const items = positionals.slice(2);
     if (sub === 'build' && src && items.length === 0) {
@@ -498,6 +511,7 @@ async function main(): Promise<void> {
       const takes = values.takes === undefined ? undefined : Number(values.takes);
       if (takes !== undefined && (!Number.isInteger(takes) || takes < 1 || takes > 4))
         throw new UsageError('s2v clip build: --takes must be 1 to 4');
+      const only = parseOnlyFlag(values.only);
       const path = resolve(src);
       const script = load(path);
       // the folder's other scripts share clips/: their clips are not "unused"
@@ -517,6 +531,7 @@ async function main(): Promise<void> {
         const plan = planBuild(script, dirname(path), {
           others,
           ...(takes === undefined ? {} : { takes }),
+          ...(only === undefined ? {} : { only }),
         });
         let manifest: AudioManifest | undefined;
         try {
@@ -524,7 +539,11 @@ async function main(): Promise<void> {
         } catch {
           // no audio yet: spans are estimated from the text
         }
-        const frozen = frozenShares(script, manifest);
+        const shares = frozenShares(script, manifest);
+        // --only: the listed clips alone
+        const listed = new Set(plan.groups.flatMap((g) => g.refs.map((r) => r.clipId)));
+        const frozen =
+          only === undefined ? shares : new Map([...shares].filter(([id]) => listed.has(id)));
         if (values.json) console.log(JSON.stringify(planJson(plan, frozen), null, 2));
         else for (const l of planText(plan, frozen)) console.log(l);
         return;
@@ -533,6 +552,8 @@ async function main(): Promise<void> {
         repoRoot: REPO_ROOT,
         maxGb: memoryLimit(values['max-memory-gb']),
         ...(takes === undefined ? {} : { takes }),
+        ...(only === undefined ? {} : { only }),
+        noCommands: values['no-commands'],
         open: !values['no-open'],
         log,
       });
@@ -543,18 +564,30 @@ async function main(): Promise<void> {
     if (sub === 'review' && src && items.length === 0) {
       const { values } = parseFor('clip review', rest);
       const path = resolve(src);
-      const page = writeReview(load(path), path);
+      const page = writeReview(load(path), path, { commands: !values['no-commands'] });
       console.error(`review: ${page}`);
       if (!values['no-open']) openPage(page);
       return;
     }
-    if ((sub === 'pick' && items.length === 2) || (sub === 'redo' && items.length === 1)) {
-      const { values } = parseFor(sub === 'pick' ? 'clip pick' : 'clip redo', rest);
+    if (sub === 'pick' && items.length === 2) {
+      const { values } = parseFor('clip pick', rest);
       if (!src || values.key === undefined) usage();
       const path = resolve(src);
-      const script = load(path);
-      if (sub === 'pick') await clipPick(script, path, items[0]!, items[1]!, values.key!, log);
-      else clipRedo(script, path, items[0]!, values.key!, log);
+      await clipPick(load(path), path, items[0]!, items[1]!, values.key, log);
+      return;
+    }
+    if (sub === 'unpick' && items.length === 1) {
+      const { values } = parseFor('clip unpick', rest);
+      if (!src || values.key === undefined) usage();
+      const path = resolve(src);
+      clipUnpick(load(path), path, items[0]!, values.key, log);
+      return;
+    }
+    if (sub === 'redo' && items.length === 1) {
+      const { values } = parseFor('clip redo', rest);
+      if (!src || values.key === undefined) usage();
+      const path = resolve(src);
+      (values.cancel ? clipRedoCancel : clipRedo)(load(path), path, items[0]!, values.key, log);
       return;
     }
     usage();

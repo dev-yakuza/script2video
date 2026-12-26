@@ -65,11 +65,32 @@ export interface ClipEntry {
   round: number;
   pick: string | null;
   picked_from?: PickedFrom;
+  /** The round closed without (another) pick (`clip redo --cancel`): done, no candidates left. */
+  closed?: number;
+  /** Keys s2v does not know (a newer s2v, a tool): kept as they are when clips.json is rewritten. */
+  [other: string]: unknown;
 }
+
+/** The round a pick like `r2-1` was made in. */
+export const pickRound = (pick: string): number => Number(PICK_RE.exec(pick)![1]);
+
+/**
+ * A key's current round is over: its pick is from this round, or the round was closed
+ * (`clip redo --cancel`). build makes nothing for it, and inspect and lint see no candidates in a
+ * closed round.
+ */
+export const roundDone = (e: ClipEntry | undefined): boolean =>
+  !!e && ((e.pick !== null && pickRound(e.pick) === e.round) || e.closed === e.round);
+
+/** The current round was closed (and not picked in). */
+export const roundClosed = (e: ClipEntry | undefined): boolean =>
+  !!e && e.closed === e.round && !(e.pick !== null && pickRound(e.pick) === e.round);
 
 export interface ClipsFile {
   version: 1;
   clips: Record<string, ClipEntry>;
+  /** Top-level keys s2v does not know: kept as they are when clips.json is rewritten. */
+  [other: string]: unknown;
 }
 
 const empty = (): ClipsFile => ({ version: 1, clips: {} });
@@ -93,7 +114,8 @@ export function readClips(scriptDir: string): ClipsFile {
   const clips = (raw as { clips?: unknown }).clips;
   if (!clips || typeof clips !== 'object' || Array.isArray(clips))
     throw bad('"clips" must be an object');
-  const out = empty();
+  const { version: _version, clips: _clips, ...others } = raw as Record<string, unknown>;
+  const out: ClipsFile = { ...others, version: 1, clips: {} };
   for (const [key, v] of Object.entries(clips as Record<string, unknown>)) {
     if (!KEY_RE.test(key)) throw bad(`"${key}" is not a clip key (16 hex characters)`);
     const e = v as Partial<ClipEntry> | null;
@@ -105,8 +127,16 @@ export function readClips(scriptDir: string): ClipsFile {
       throw bad(`${key}: pick must be like "r0-1" or null`);
     if (e.pick !== null && Number(PICK_RE.exec(e.pick!)![1]) > e.round!)
       throw bad(`${key}: pick ${e.pick} is from a later round than ${e.round}`);
-    const pf = e.picked_from;
+    if (e.closed === null) delete e.closed; // hand edits may write null for none
+    if (
+      e.closed !== undefined &&
+      (!Number.isInteger(e.closed) || e.closed < 0 || e.closed > e.round!)
+    )
+      throw bad(`${key}: closed must be a whole number from 0 to its round (${e.round})`);
+    const { picked_from: pf, ...rest } = e;
+    // keys s2v does not know stay as they are (a rewrite by this s2v keeps them)
     out.clips[key] = {
+      ...rest,
       round: e.round!,
       pick: e.pick ?? null,
       ...(pf && typeof pf === 'object' && typeof pf.clipId === 'string' ? { picked_from: pf } : {}),
@@ -115,8 +145,14 @@ export function readClips(scriptDir: string): ClipsFile {
   return out;
 }
 
-/** Hold `clips/.work/clips.lock` for one read-modify-write of clips.json (waits up to ~10 s). */
-export function updateClips(scriptDir: string, change: (c: ClipsFile) => void): ClipsFile {
+/** What an `updateClips` change returns to leave clips.json as it is. */
+export const SKIP: unique symbol = Symbol('skip');
+
+/**
+ * Hold `clips/.work/clips.lock` for one read-modify-write of clips.json (waits up to ~10 s).
+ * `change` returning SKIP leaves the file as it is.
+ */
+export function updateClips(scriptDir: string, change: (c: ClipsFile) => unknown): ClipsFile {
   const work = workDir(scriptDir);
   ensureWork(scriptDir);
   const lock = join(work, 'clips.lock');
@@ -130,7 +166,7 @@ export function updateClips(scriptDir: string, change: (c: ClipsFile) => void): 
     throw new ExitError(`another s2v is writing ${join(clipsDir(scriptDir), CLIPS_JSON)}`, 74);
   try {
     const clips = readClips(scriptDir);
-    change(clips);
+    if (change(clips) === SKIP) return clips;
     atomicWrite(
       join(clipsDir(scriptDir), CLIPS_JSON),
       `${JSON.stringify(sortedClips(clips), null, 2)}\n`,
@@ -142,9 +178,10 @@ export function updateClips(scriptDir: string, change: (c: ClipsFile) => void): 
   }
 }
 
-const sortedClips = (c: ClipsFile): ClipsFile => ({
+const sortedClips = ({ version: _version, clips, ...others }: ClipsFile): ClipsFile => ({
   version: 1,
-  clips: Object.fromEntries(Object.entries(c.clips).sort(([a], [b]) => (a < b ? -1 : 1))),
+  clips: Object.fromEntries(Object.entries(clips).sort(([a], [b]) => (a < b ? -1 : 1))),
+  ...others,
 });
 
 /** `clips/.work/` with a .gitignore that keeps all of it (candidates, logs, locks) out of git. */
@@ -168,6 +205,8 @@ export interface ClipRef {
   /** null when `from=` names a file that is not there (no key without its content). */
   key: string | null;
   fromPath?: string;
+  /** sha256 of the from= file (when it is there). */
+  fromSha?: string;
   /** The image drawn while no clip is picked: `fallback=`, else `from=` (relative, as written). */
   fallback?: string;
 }
@@ -196,6 +235,7 @@ export function clipRefs(script: Script, scriptDir: string): ClipRef[] {
         spec,
         key,
         ...(fromPath ? { fromPath } : {}),
+        ...(sha ? { fromSha: sha } : {}),
         ...(fallback !== undefined ? { fallback } : {}),
       },
     ];

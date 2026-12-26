@@ -21,24 +21,30 @@ import {
   clipBuild,
   clipPick,
   clipRedo,
+  clipRedoCancel,
+  clipUnpick,
   diskLow,
   EXIT_DISK,
   planBuild,
+  planJson,
   planText,
   shownScenes,
   writeReview,
 } from '../src/clip-commands.js';
+import { parseOnlyFlag, UsageError } from '../src/args.js';
 import {
   candidatePath,
   clipRefs,
+  fileSha,
   pickedPath,
+  promptSha,
   readClips,
   resolveAll,
   resolveClips,
   updateClips,
 } from '../src/clips.js';
 import { ExitError } from '../src/errors.js';
-import { inspectScript } from '../src/inspect.js';
+import { inspectClips, inspectScript } from '../src/inspect.js';
 import { lintImageFormats, renderedImages } from '../src/lint-assets.js';
 import { noteSignal, resetShutdownForTests } from '../src/shutdown.js';
 import { runWatched } from '../src/imagegen.js';
@@ -277,7 +283,7 @@ describe('build', () => {
     expect(readdirSync(work).filter((n) => n.endsWith('.mp4'))).toHaveLength(3);
     expect(readdirSync(work).some((n) => n.endsWith('.job.json'))).toBe(false);
     expect(readdirSync(work).some((n) => /^build-.*\.log$/.test(n))).toBe(true);
-    expect(readFileSync(r.page, 'utf8')).toContain('s2v clip pick');
+    expect(readFileSync(r.page!, 'utf8')).toContain('s2v clip pick');
     // a second build has nothing to do
     expect((await build(f, fakeRun(() => 0).fn)).made).toBe(0);
   });
@@ -586,5 +592,528 @@ describe('inspect', () => {
     updateClips(f.dir, (c) => (c.clips[key] = { round: 0, pick: 'r0-1' }));
     writeFileSync(pickedPath(f.dir, key), 'mp4');
     expect(hashes()).not.toEqual(before);
+  });
+});
+
+describe('rounds: unpick, redo --cancel, unknown keys (s2v 0.18)', () => {
+  const probe = async () => ({ frames: 49, fps: 24, width: 832, height: 448 });
+  const clipsJson = (dir: string) => join(dir, 'clips', 'clips.json');
+
+  it('clips.json checks closed and keeps keys it does not know', () => {
+    const { dir } = folder();
+    mkdirSync(join(dir, 'clips'), { recursive: true });
+    for (const b of [
+      '{"version":1,"clips":{"0123456789abcdef":{"round":0,"pick":null,"closed":1}}}',
+      '{"version":1,"clips":{"0123456789abcdef":{"round":1,"pick":null,"closed":"1"}}}',
+      '{"version":1,"clips":{"0123456789abcdef":{"round":1,"pick":null,"closed":-1}}}',
+    ]) {
+      writeFileSync(clipsJson(dir), b);
+      expect(() => readClips(dir), b).toThrow(/closed must be/);
+    }
+    writeFileSync(
+      clipsJson(dir),
+      '{"version":1,"clips":{"0123456789abcdef":{"round":2,"pick":null,"closed":2,"note":{"by":"tool"}}}}',
+    );
+    expect(readClips(dir).clips['0123456789abcdef']).toEqual({
+      round: 2,
+      pick: null,
+      closed: 2,
+      note: { by: 'tool' },
+    });
+    updateClips(dir, () => {});
+    expect(JSON.parse(readFileSync(clipsJson(dir), 'utf8')).clips['0123456789abcdef']).toEqual({
+      round: 2,
+      pick: null,
+      closed: 2,
+      note: { by: 'tool' },
+    });
+  });
+
+  it('pick, redo, cancel and unpick keep an entry key s2v does not know', async () => {
+    const f = folder();
+    await build(f, fakeRun(() => 0).fn);
+    const key = clipRefs(f.script, f.dir)[0]!.key!;
+    const k8 = key.slice(0, 8);
+    updateClips(f.dir, (c) => (c.clips[key] = { round: 0, pick: null, studio: { n: 1 } }));
+    const kept = () => expect(readClips(f.dir).clips[key]!.studio).toEqual({ n: 1 });
+    await clipPick(f.script, f.path, 'street.1', 'r0-1', k8, quiet, probe);
+    kept();
+    clipRedo(f.script, f.path, 'street.1', k8, quiet);
+    kept();
+    clipRedoCancel(f.script, f.path, 'street.1', k8, quiet);
+    kept();
+    clipUnpick(f.script, f.path, 'street.1', k8, quiet);
+    kept();
+  });
+
+  it('unpick goes back to the fallback, keeps the round and moves the clip aside', async () => {
+    const f = folder();
+    await build(f, fakeRun(() => 0).fn);
+    const key = clipRefs(f.script, f.dir)[0]!.key!;
+    const k8 = key.slice(0, 8);
+    await clipPick(f.script, f.path, 'street.1', 'r0-2', k8, quiet, probe);
+    clipRedo(f.script, f.path, 'street.1', k8, quiet);
+    expect(() => clipUnpick(f.script, f.path, 'street.1', 'deadbeef', quiet)).toThrow(
+      /script changed/,
+    );
+    clipUnpick(f.script, f.path, 'street.1', k8, quiet);
+    expect(readClips(f.dir).clips[key]).toEqual({ round: 1, pick: null });
+    expect(existsSync(pickedPath(f.dir, key))).toBe(false);
+    expect(readdirSync(join(f.dir, 'clips', '.work', 'replaced'))).toHaveLength(1);
+    expect([...resolveAll(f.script, f.dir).values()][0]!.state).toBe('fallback');
+    // nothing picked: nothing to do, clips.json as it was
+    const before = readFileSync(clipsJson(f.dir), 'utf8');
+    const said: string[] = [];
+    clipUnpick(f.script, f.path, 'street.1', k8, (m) => said.push(m));
+    expect(said.join('\n')).toMatch(/nothing is picked/);
+    expect(readFileSync(clipsJson(f.dir), 'utf8')).toBe(before);
+  });
+
+  it('picking the same candidate again changes nothing', async () => {
+    const f = folder();
+    await build(f, fakeRun(() => 0).fn);
+    const key = clipRefs(f.script, f.dir)[0]!.key!;
+    await clipPick(f.script, f.path, 'street.1', 'r0-1', key.slice(0, 8), quiet, probe);
+    const sha = fileSha(pickedPath(f.dir, key));
+    await clipPick(f.script, f.path, 'street.1', 'r0-1', key.slice(0, 8), quiet, probe);
+    expect(fileSha(pickedPath(f.dir, key))).toBe(sha);
+    expect(existsSync(join(f.dir, 'clips', '.work', 'replaced'))).toBe(false);
+  });
+
+  it('redo → cancel → redo: a new round with new seeds, the cancelled candidates left out', async () => {
+    const f = folder();
+    await build(f, fakeRun(() => 0).fn);
+    const key = clipRefs(f.script, f.dir)[0]!.key!;
+    const k8 = key.slice(0, 8);
+    await clipPick(f.script, f.path, 'street.1', 'r0-1', k8, quiet, probe);
+    clipRedo(f.script, f.path, 'street.1', k8, quiet);
+    const r1 = planBuild(f.script, f.dir, { lowRam: false }).jobs.filter((j) => j.key === key);
+    expect(r1.map((j) => `r${j.round}-${j.n}`)).toEqual(['r1-1', 'r1-2']);
+    await build(f, fakeRun(() => 0).fn);
+    clipRedoCancel(f.script, f.path, 'street.1', k8, quiet);
+    expect(readClips(f.dir).clips[key]).toMatchObject({ round: 1, pick: 'r0-1', closed: 1 });
+    let plan = planBuild(f.script, f.dir, { lowRam: false });
+    expect(plan.jobs.filter((j) => j.key === key)).toEqual([]);
+    expect(plan.closed).toEqual([key]);
+    expect(planJson(plan).closed).toEqual([key]);
+    expect(planText(plan)[0]).toMatch(/round 1 closed \(still showing r0-1\)/);
+    // the closed round's candidates are not offered
+    const c = inspectClips(f.script, f.dir).find((x) => x.clip_id === 'street.1')!;
+    expect(c).toMatchObject({ round: 1, closed: 1, pick: 'r0-1', candidates: [], failed: [] });
+    expect(c.closed_candidates.map((x) => x.name)).toEqual(['r1-1', 'r1-2']);
+    const page = readFileSync(writeReview(f.script, f.path), 'utf8');
+    expect(page).toContain('round 1 closed; r0-1 stays picked');
+    expect(page).not.toContain(`value="r1-1"`);
+    // again: a new round, new seeds, and closed is gone
+    clipRedo(f.script, f.path, 'street.1', k8, quiet);
+    expect(readClips(f.dir).clips[key]).toEqual(
+      expect.not.objectContaining({ closed: expect.anything() }),
+    );
+    plan = planBuild(f.script, f.dir, { lowRam: false });
+    const r2 = plan.jobs.filter((j) => j.key === key);
+    expect(r2.map((j) => `r${j.round}-${j.n}`)).toEqual(['r2-1', 'r2-2']);
+    expect(r2.some((j) => r1.some((o) => o.seed === j.seed))).toBe(false);
+  });
+
+  it('cancel works without a pick, and leaves a round already over as it is', async () => {
+    const f = folder();
+    const key = clipRefs(f.script, f.dir)[0]!.key!;
+    const k8 = key.slice(0, 8);
+    // before any build: round 0 closed, the fallback stays, build makes nothing for it
+    clipRedoCancel(f.script, f.path, 'street.1', k8, quiet);
+    expect(readClips(f.dir).clips[key]).toEqual({ round: 0, pick: null, closed: 0 });
+    expect(planBuild(f.script, f.dir, { lowRam: false }).jobs.some((j) => j.key === key)).toBe(
+      false,
+    );
+    expect(lintClips(f.script, f.dir).find((d) => /street\.1/.test(d.message))?.message).toMatch(
+      /closed without a pick/,
+    );
+    const before = readFileSync(clipsJson(f.dir), 'utf8');
+    const said: string[] = [];
+    clipRedoCancel(f.script, f.path, 'street.1', k8, (m) => said.push(m));
+    expect(said.join('\n')).toMatch(/already over/);
+    expect(readFileSync(clipsJson(f.dir), 'utf8')).toBe(before);
+    // a round picked in is over too
+    await build(f, fakeRun(() => 0).fn);
+    const who = clipRefs(f.script, f.dir)[1]!.key!;
+    await clipPick(f.script, f.path, 'who.1', 'r0-1', who.slice(0, 8), quiet, async () => ({
+      ...(await probe()),
+      frames: 121,
+    }));
+    clipRedoCancel(f.script, f.path, 'who.1', who.slice(0, 8), quiet);
+    expect(readClips(f.dir).clips[who]!.closed).toBeUndefined();
+  });
+
+  it('a pick after a cancel that leaves a later round says nothing about an open round', async () => {
+    const f = folder();
+    await build(f, fakeRun(() => 0).fn);
+    const key = clipRefs(f.script, f.dir)[0]!.key!;
+    const k8 = key.slice(0, 8);
+    clipRedo(f.script, f.path, 'street.1', k8, quiet);
+    clipRedoCancel(f.script, f.path, 'street.1', k8, quiet);
+    const said: string[] = [];
+    await clipPick(f.script, f.path, 'street.1', 'r0-2', k8, (m) => said.push(m), probe);
+    expect(said.join('\n')).not.toMatch(/still open/);
+    expect(readClips(f.dir).clips[key]).toMatchObject({ round: 1, pick: 'r0-2', closed: 1 });
+  });
+});
+
+describe('inspect clips (s2v 0.18)', () => {
+  it('one entry per block: its key, inputs and state, as lint and pick see them', async () => {
+    const f = folder(FM() + BODY, { 'a.png': PNG, 'bg.png': PNG });
+    const empty = inspectClips(f.script, f.dir);
+    expect(empty.map((c) => [c.clip_id, c.state, c.candidates.length])).toEqual([
+      ['street.1', 'fallback', 0],
+      ['who.1', 'fallback', 0],
+      ['same.1', 'none', 0],
+    ]);
+    const refs = clipRefs(f.script, f.dir);
+    expect(empty[1]).toMatchObject({
+      scene: 'who',
+      outputs: ['youtube'],
+      key: refs[1]!.key,
+      prompt: 'The character waves',
+      prompt_sha256: promptSha('The character waves'),
+      from: 'a.png',
+      from_sha256: fileSha(join(f.dir, 'a.png')),
+      fallback: 'a.png',
+      seconds: 5,
+      aspect: '16:9',
+      takes: 1,
+      round: 0,
+      pick: null,
+      closed: null,
+      clip_sha256: null,
+      file_missing: false,
+    });
+    expect(empty[0]).toMatchObject({ from: null, from_sha256: null, fallback: 'bg.png' });
+    expect(empty[2]!.fallback).toBeNull();
+    // candidates with their sha256; a failure with its exit code (73: the machine was busy)
+    await build(f, fakeRun((_job, call) => (call === 1 ? 73 : 0)).fn);
+    const c = inspectClips(f.script, f.dir);
+    const key = refs[0]!.key!;
+    expect(c[0]!.candidates).toEqual([
+      { name: 'r0-1', sha256: fileSha(candidatePath(f.dir, key, 0, 1)) },
+    ]);
+    expect(c[0]!.failed).toEqual([{ name: 'r0-2', error: expect.any(String), exit: 73 }]);
+    // same.1 shares the key: the same candidates
+    expect(c[2]!.key).toBe(key);
+    expect(c[2]!.candidates).toEqual(c[0]!.candidates);
+    // the key is the one clip pick takes; picked: state and sha as lint and render see them
+    await clipPick(
+      f.script,
+      f.path,
+      'street.1',
+      'r0-1',
+      c[0]!.key!.slice(0, 8),
+      quiet,
+      async () => ({
+        frames: 49,
+        fps: 24,
+        width: 832,
+        height: 448,
+      }),
+    );
+    const p = inspectClips(f.script, f.dir)[0]!;
+    expect(p).toMatchObject({ state: 'picked', pick: 'r0-1' });
+    expect(p.clip_sha256).toBe(fileSha(pickedPath(f.dir, key)));
+    expect(
+      lintClips(f.script, f.dir).some(
+        (d) => d.severity === 'warning' && /street\.1/.test(d.message),
+      ),
+    ).toBe(false);
+    // inspect carries it, without touching the hashes' meaning
+    const r = inspectScript(f.path, join(import.meta.dirname, '..', '..', '..'));
+    if (!('result' in r)) throw new Error(JSON.stringify(r.errors));
+    expect(r.result.clips.map((x) => x.clip_id)).toEqual(['street.1', 'who.1', 'same.1']);
+    rmSync(pickedPath(f.dir, key));
+    expect(inspectClips(f.script, f.dir)[0]).toMatchObject({
+      state: 'fallback',
+      file_missing: true,
+      clip_sha256: null,
+    });
+  });
+
+  it('no key when from= is missing; [] for a script with no generated video', () => {
+    const f = folder(FM() + BODY, { 'bg.png': PNG });
+    const c = inspectClips(f.script, f.dir).find((x) => x.clip_id === 'who.1')!;
+    expect(c).toMatchObject({ key: null, round: null, from: 'a.png', from_sha256: null });
+    const plain = folder(FM() + '# 하나 {#one}\n\na: 문장입니다.\n');
+    expect(inspectClips(plain.script, plain.dir)).toEqual([]);
+  });
+});
+
+describe('build --only (s2v 0.18)', () => {
+  it('parses one comma value of full keys or 8-character prefixes', () => {
+    expect(parseOnlyFlag(['0123456789ABCDEF, 01234567,01234567'])).toEqual([
+      '0123456789abcdef',
+      '01234567',
+    ]);
+    for (const bad of ['', 'a,,b', '0123', '0123456789abcdefg', 'zzzzzzzz'])
+      expect(() => parseOnlyFlag([bad]), bad).toThrow(UsageError);
+    // given twice: refused, not the last one silently
+    expect(() => parseOnlyFlag(['01234567', '89abcdef'])).toThrow(/given once/);
+  });
+
+  it('plans and makes only the keys given; an unknown or stale key is exit 2', async () => {
+    const f = folder();
+    const [street, who] = clipRefs(f.script, f.dir).map((r) => r.key!);
+    const plan = planBuild(f.script, f.dir, { lowRam: false, only: [who!.slice(0, 8)] });
+    expect(plan.jobs.map((j) => j.key)).toEqual([who]);
+    expect(plan.groups.map((g) => g.key)).toEqual([who]);
+    const all = planBuild(f.script, f.dir, { lowRam: false });
+    expect(plan.minutes).toBeLessThan(all.minutes);
+    expect(planJson(plan).candidates.map((c) => c.key)).toEqual([who]);
+    expect(planBuild(f.script, f.dir, { lowRam: false, only: [street!, who!] }).jobs).toHaveLength(
+      3,
+    );
+    const exit = (only: string[]) => {
+      try {
+        planBuild(f.script, f.dir, { lowRam: false, only });
+      } catch (e) {
+        return (e as ExitError).exitCode;
+      }
+      return 0;
+    };
+    expect(exit(['ffffffffffffffff'])).toBe(2);
+    // the key before the prompt changed
+    const changed = folder(FM() + BODY.replace('The character waves', 'The character bows'));
+    expect(() => planBuild(changed.script, changed.dir, { only: [who!] })).toThrow(
+      /no clip of this script has that key/,
+    );
+    const { calls } = await (async () => {
+      const r = fakeRun(() => 0);
+      await clipBuild(f.script, f.path, {
+        repoRoot: join(import.meta.dirname, '..', '..', '..'),
+        maxGb: 40,
+        open: false,
+        log: quiet,
+        runClipFn: r.fn,
+        free: () => 100,
+        lowRam: false,
+        only: [street!],
+      });
+      return r;
+    })();
+    expect(calls).toHaveLength(2);
+  });
+
+  it('a missing from= stops the build only when --only names that block', async () => {
+    const f = folder(FM() + BODY, { 'bg.png': PNG });
+    const street = clipRefs(f.script, f.dir)[0]!.key!;
+    await expect(build(f, fakeRun(() => 0).fn)).rejects.toThrow(/from= file not found/);
+    const plan = planBuild(f.script, f.dir, { lowRam: false, only: [street] });
+    expect(plan.noKey).toEqual([]);
+    const r = fakeRun(() => 0);
+    await clipBuild(f.script, f.path, {
+      repoRoot: join(import.meta.dirname, '..', '..', '..'),
+      maxGb: 40,
+      open: false,
+      log: quiet,
+      runClipFn: r.fn,
+      free: () => 100,
+      lowRam: false,
+      only: [street],
+    });
+    expect(r.calls).toHaveLength(2);
+  });
+});
+
+describe('review --no-commands (s2v 0.18)', () => {
+  it('shows the candidates without a command, a radio or a hint naming one', async () => {
+    const f = folder();
+    await build(f, fakeRun((_j, call) => (call === 2 ? 3 : 0)).fn);
+    const page = readFileSync(writeReview(f.script, f.path, { commands: false }), 'utf8');
+    expect(page).toContain('<video src=');
+    expect(page).not.toContain('data-cmd');
+    expect(page).not.toContain('s2v ');
+    expect(page).not.toContain('type="radio"');
+    expect(page).not.toContain('<script>');
+    expect(readFileSync(writeReview(f.script, f.path), 'utf8')).toContain('s2v clip pick');
+  });
+});
+
+describe('0.18 review fixes', () => {
+  const probe = async () => ({ frames: 49, fps: 24, width: 832, height: 448 });
+
+  it('build --no-commands writes the review page without commands', async () => {
+    const f = folder();
+    const r = await clipBuild(f.script, f.path, {
+      repoRoot: join(import.meta.dirname, '..', '..', '..'),
+      maxGb: 40,
+      open: false,
+      log: quiet,
+      runClipFn: fakeRun(() => 0).fn,
+      free: () => 100,
+      lowRam: false,
+      noCommands: true,
+    });
+    const page = readFileSync(r.page!, 'utf8');
+    expect(page).toContain('<video src=');
+    expect(page).not.toContain('s2v ');
+    // nothing left to make: the same page
+    const again = await clipBuild(f.script, f.path, {
+      repoRoot: join(import.meta.dirname, '..', '..', '..'),
+      maxGb: 40,
+      open: false,
+      log: quiet,
+      runClipFn: fakeRun(() => 0).fn,
+      free: () => 100,
+      lowRam: false,
+      noCommands: true,
+    });
+    expect(again.made).toBe(0);
+    expect(readFileSync(again.page!, 'utf8')).not.toContain('s2v ');
+  });
+
+  it('a pick from the closed current round ends it; unpick then reopens it', async () => {
+    const f = folder();
+    await build(f, fakeRun(() => 0).fn);
+    const key = clipRefs(f.script, f.dir)[0]!.key!;
+    const k8 = key.slice(0, 8);
+    clipRedoCancel(f.script, f.path, 'street.1', k8, quiet);
+    expect(readClips(f.dir).clips[key]).toMatchObject({ round: 0, closed: 0 });
+    await clipPick(f.script, f.path, 'street.1', 'r0-1', k8, quiet, probe);
+    expect(readClips(f.dir).clips[key]!.closed).toBeUndefined();
+    clipUnpick(f.script, f.path, 'street.1', k8, quiet);
+    const c = inspectClips(f.script, f.dir)[0]!;
+    expect(c).toMatchObject({ round: 0, closed: null, pick: null, state: 'fallback' });
+    expect(c.candidates.map((x) => x.name)).toEqual(['r0-1', 'r0-2']);
+    // fallback and done: unpick, then cancel
+    clipRedoCancel(f.script, f.path, 'street.1', k8, quiet);
+    expect(inspectClips(f.script, f.dir)[0]).toMatchObject({ closed: 0, candidates: [] });
+  });
+
+  it('inspect reports closed only while it closes the current round', () => {
+    const f = folder();
+    const key = clipRefs(f.script, f.dir)[0]!.key!;
+    // hand-written: a pick in the closed round itself
+    updateClips(f.dir, (c) => (c.clips[key] = { round: 1, pick: 'r1-1', closed: 1 }));
+    writeFileSync(pickedPath(f.dir, key), 'mp4');
+    expect(inspectClips(f.script, f.dir)[0]!.closed).toBeNull();
+  });
+
+  it('--only refuses a key of a scene no output shows, which inspect lists with no outputs', () => {
+    const f = folder(
+      FM('outputs:\n  youtube: { aspect: "16:9", scenes: [street, same] }\n') + BODY,
+    );
+    const who = inspectClips(f.script, f.dir).find((c) => c.clip_id === 'who.1')!;
+    expect(who.outputs).toEqual([]);
+    expect(() => planBuild(f.script, f.dir, { only: [who.key!] })).toThrow(ExitError);
+  });
+
+  it('a pick, cancel or redo during a build stops further work on that key', async () => {
+    const f = folder();
+    const [street] = clipRefs(f.script, f.dir).map((r) => r.key!);
+    const logs: string[] = [];
+    // after street's first candidate, cancel its round from "another terminal"
+    const r = fakeRun((_job, call) => {
+      if (call === 0) clipRedoCancel(f.script, f.path, 'street.1', street!.slice(0, 8), quiet);
+      return 0;
+    });
+    const res = await clipBuild(f.script, f.path, {
+      repoRoot: join(import.meta.dirname, '..', '..', '..'),
+      maxGb: 40,
+      open: false,
+      log: (m) => logs.push(m),
+      runClipFn: r.fn,
+      free: () => 100,
+      lowRam: false,
+    });
+    // street r0-1 made, then its round closed: r0-2 skipped, who r0-1 made
+    expect(r.calls.map((c) => c.out.replace(/.*\//, '').slice(16))).toEqual([
+      '-r0-1.mp4',
+      '-r0-1.mp4',
+    ]);
+    expect(res.exitCode).toBe(0);
+    // redo meanwhile: the old round's remaining jobs are skipped
+    const g = folder();
+    const k = clipRefs(g.script, g.dir)[0]!.key!;
+    const r2 = fakeRun((_job, call) => {
+      if (call === 0) clipRedo(g.script, g.path, 'street.1', k.slice(0, 8), quiet);
+      return 0;
+    });
+    await clipBuild(g.script, g.path, {
+      repoRoot: join(import.meta.dirname, '..', '..', '..'),
+      maxGb: 40,
+      open: false,
+      log: (m) => logs.push(m),
+      runClipFn: r2.fn,
+      free: () => 100,
+      lowRam: false,
+    });
+    expect(r2.calls).toHaveLength(2);
+    expect(logs).toContain('made 2, failed 0, skipped 1');
+    expect(logs.some((m) => /skipped: its round was picked, closed or redone/.test(m))).toBe(true);
+  });
+
+  it('keeps top-level keys of clips.json it does not know', () => {
+    const { dir } = folder();
+    mkdirSync(join(dir, 'clips'), { recursive: true });
+    writeFileSync(
+      join(dir, 'clips', 'clips.json'),
+      '{"version":1,"tool":{"x":1},"clips":{"0123456789abcdef":{"round":0,"pick":null}}}',
+    );
+    updateClips(dir, (c) => (c.clips['0123456789abcdef']!.round = 1));
+    const back = JSON.parse(readFileSync(join(dir, 'clips', 'clips.json'), 'utf8'));
+    expect(back).toEqual({
+      version: 1,
+      clips: { '0123456789abcdef': { round: 1, pick: null } },
+      tool: { x: 1 },
+    });
+  });
+
+  it('review --no-commands leaves the setup command out of failure messages, not paths', async () => {
+    const f = folder();
+    await build(f, fakeRun(() => 0).fn);
+    const key = clipRefs(f.script, f.dir)[1]!.key!;
+    const fail = (n: number, error: string) =>
+      writeFileSync(
+        join(f.dir, 'clips', '.work', `${key}-r0-${n}.json`),
+        JSON.stringify({ key, round: 0, n, ok: false, error, exit: 2 }),
+      );
+    // run.py's own wording (videogen/run.py check_env)
+    fail(2, 'env: /m/ltx is not set up: run s2v clip setup --accept-ltx-license');
+    fail(3, 'job: cannot read /Users/me/s2v demo/a.png');
+    const page = readFileSync(writeReview(f.script, f.path, { commands: false }), 'utf8');
+    expect(page).toContain('/m/ltx is not set up: the clip model needs setting up');
+    expect(page).not.toContain('s2v clip');
+    expect(page).toContain('cannot read /Users/me/s2v demo/a.png');
+    expect(readFileSync(writeReview(f.script, f.path), 'utf8')).toContain(
+      'run s2v clip setup --accept-ltx-license',
+    );
+  });
+
+  it('a clips.json broken during a build costs the page, not the summary or the exit code', async () => {
+    const f = folder();
+    const logs: string[] = [];
+    const r = fakeRun((_job, call) => {
+      if (call === 2) writeFileSync(join(f.dir, 'clips', 'clips.json'), '{');
+      return call === 2 ? 1 : 0;
+    });
+    const res = await clipBuild(f.script, f.path, {
+      repoRoot: join(import.meta.dirname, '..', '..', '..'),
+      maxGb: 40,
+      open: false,
+      log: (m) => logs.push(m),
+      runClipFn: r.fn,
+      free: () => 100,
+      lowRam: false,
+    });
+    expect(res).toMatchObject({ made: 2, failed: 1, page: null, exitCode: 0 });
+    expect(logs.some((m) => /^review page not written: .*not JSON/.test(m))).toBe(true);
+    expect(logs).toContain('made 2, failed 1');
+  });
+
+  it('the review page does not say "without a pick" when an earlier pick shows', async () => {
+    const f = folder();
+    await build(f, fakeRun(() => 0).fn);
+    const key = clipRefs(f.script, f.dir)[0]!.key!;
+    await clipPick(f.script, f.path, 'street.1', 'r0-1', key.slice(0, 8), quiet, probe);
+    clipRedo(f.script, f.path, 'street.1', key.slice(0, 8), quiet);
+    clipRedoCancel(f.script, f.path, 'street.1', key.slice(0, 8), quiet);
+    const page = readFileSync(writeReview(f.script, f.path), 'utf8');
+    expect(page).toContain('round 1 closed; r0-1 stays picked');
+    expect(page).not.toContain('without a pick');
   });
 });

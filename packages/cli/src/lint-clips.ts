@@ -32,6 +32,7 @@ import {
   readClips,
   resolveAll,
   resolveRef,
+  roundClosed,
   type ClipRef,
   type ClipsFile,
 } from './clips.js';
@@ -194,15 +195,27 @@ export function lintClips(
         r.state === 'fallback'
           ? `a render shows ${ref.fallback} instead`
           : 'a render shows only the background; set fallback=';
-      const has = candidatesOf(scriptDir, ref.key, entry?.round ?? 0).length;
+      // a closed round (clip redo --cancel) has no candidates left to pick from
+      const closed = roundClosed(entry);
+      const has = closed ? 0 : candidatesOf(scriptDir, ref.key, entry?.round ?? 0).length;
       out.push(
-        has
+        closed
           ? warning(
-              'clip-unpicked',
-              `${ref.clipId}: ${has} candidate(s), none picked (s2v clip review): ${shows}`,
+              'clip-missing',
+              `${ref.clipId}: round ${entry!.round} was closed without a pick (s2v clip redo for new candidates): ${shows}`,
               line,
             )
-          : warning('clip-missing', `${ref.clipId}: no clip yet (s2v clip build): ${shows}`, line),
+          : has
+            ? warning(
+                'clip-unpicked',
+                `${ref.clipId}: ${has} candidate(s), none picked (s2v clip review): ${shows}`,
+                line,
+              )
+            : warning(
+                'clip-missing',
+                `${ref.clipId}: no clip yet (s2v clip build): ${shows}`,
+                line,
+              ),
       );
       // a clip picked for this block before its inputs changed
       if (!reported.has(`stale:${ref.clipId}`))

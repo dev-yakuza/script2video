@@ -104,7 +104,7 @@ rm -f ~/.cache/script2video/models/.DS_Store && rmdir ~/.cache/script2video/mode
 | `tts-server start`                                                                                                                                       | コマンドの間も TTS サーバーを起動したままにする                                                                                                 |
 | `services status [--json]`                                                                                                                               | マシンのロック、常駐 TTS サーバー、どのコマンドも持っていないサーバー(止め方)                                                                   |
 | `character import / setup / create / pick / build / review / approve / redo / missing`                                                                   | キャラクターの絵: YMM4 の取り込みと生成（下記）；ツール向けの `--json`（`build --dry-run`、`review`、`missing`）                                |
-| `clip setup / build / review / pick / redo`                                                                                                              | AI 動画クリップ: 準備、夜間の生成、レビューと選択（下記）；`build --dry-run` に `--json`                                                        |
+| `clip setup / build / review / pick / unpick / redo / status`                                                                                            | AI 動画クリップ: 準備、夜間の生成、レビューと選択（下記）；`build --dry-run` と `status` に `--json`                                            |
 
 `node packages/cli/dist/main.js <command> …` の形で実行します。`S2V_TTS=mock` を付けると、モデルなしで
 合成した仮の音声で全体を動かせるので、レイアウト作業や CI に便利です。`S2V_NO_OPEN=1` ならページを
@@ -120,22 +120,22 @@ rm -f ~/.cache/script2video/models/.DS_Store && rmdir ~/.cache/script2video/mode
 
 **終了コード。**
 
-| コード | 意味                                                                                                                                                                                                                                                       |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0      | 完了                                                                                                                                                                                                                                                       |
-| 1      | 失敗: lint のエラー、失敗した検査、`character missing` が足りないものを見つけた、解析できない台本(このとき `--json` は何も出さない)                                                                                                                        |
-| 2      | 使い方または準備: 知らないフラグや不正な値(`--fps abc`、`--lang fr`、出力にない `--scenes` の id、IP アドレスの `capture` URL)、`character create` が記入用の `character.yaml` を書いた、相対パスの `S2V_STATE_DIR`、種類の違うロックのトークン。JSON なし |
-| 73     | マシンが使用中(下記): `busy (<reason>): ` で始まる stderr の 1 行が理由                                                                                                                                                                                    |
-| 74     | ほかのコマンドがこのキャラクターを作業中: `actor busy: ` で始まる stderr の 1 行                                                                                                                                                                           |
-| 75     | メモリの上限(`--max-memory-gb`)で停止。もう一度実行すると続きから                                                                                                                                                                                          |
-| 128+n  | シグナルで終了、最初のシグナルのコード: 130 Ctrl-C(SIGINT)、143 SIGTERM、129 SIGHUP — ロックを持つかサーバーを起動したコマンドと `capture`。ほかのコマンドはシグナルそのもので終わることがある(レンダリング中なら 1)                                       |
+| コード | 意味                                                                                                                                                                                                                                                                                                                       |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0      | 完了。`clip status` は結果にかかわらず 0 で終わる（`ready` を読む）                                                                                                                                                                                                                                                        |
+| 1      | 失敗: lint のエラー、失敗した検査、`character missing` が足りないものを見つけた、解析できない台本(このとき `--json` は何も出さない)                                                                                                                                                                                        |
+| 2      | 使い方または準備: 知らないフラグや不正な値(`--fps abc`、`--lang fr`、出力にない `--scenes` の id、IP アドレスの `capture` URL)、`character create` が記入用の `character.yaml` を書いた、相対パスの `S2V_STATE_DIR`、種類の違うロックのトークン、台本にない（または編集でなくなった）`clip build --only` のキー。JSON なし |
+| 73     | マシンが使用中(下記): `busy (<reason>): ` で始まる stderr の 1 行が理由                                                                                                                                                                                                                                                    |
+| 74     | ほかのコマンドがこのキャラクターを作業中: `actor busy: ` で始まる stderr の 1 行。または別の s2v が台本の `clips/clips.json` を 10 秒間書き込み中（`clip pick`、`unpick`、`redo`）                                                                                                                                         |
+| 75     | メモリの上限(`--max-memory-gb`)で停止。もう一度実行すると続きから                                                                                                                                                                                                                                                          |
+| 128+n  | シグナルで終了、最初のシグナルのコード: 130 Ctrl-C(SIGINT)、143 SIGTERM、129 SIGHUP — ロックを持つかサーバーを起動したコマンドと `capture`。ほかのコマンドはシグナルそのもので終わることがある(レンダリング中なら 1)                                                                                                       |
 
 2 回目のシグナルはコマンドが起動したサーバーを強制終了し、コマンドをすぐに終えます。0.5 秒以内に届いた同じ
 シグナルは 1 回と数えます(0.5 秒以内に意図して Ctrl-C を 2 回押した場合は、もう一度押してください)。
 
 **JSON 出力。** コマンドの `--json` のキー名は変えません。snake_case のキーを書くコマンド(`inspect`、
-`services status`、`--version`、`snapshot --frames` の `index.json`)と camelCase のコマンド(`sentences`、
-`character` のコマンド、`capture --text`)があります。新しい項目はそのコマンドの書き方に従い、新しい
+`services status`、`clip status`、`--version`、`snapshot --frames` の `index.json`)と camelCase のコマンド
+(`sentences`、`character` のコマンド、`clip build --dry-run`、`capture --text`)があります。新しい項目はそのコマンドの書き方に従い、新しい
 コマンドは snake_case を使います。項目は増えることがあるので、知らないキーは無視してください。
 `sentences --json` は配列です。
 
@@ -215,6 +215,17 @@ JSON の `blocked` に記します（WebSocket は `websockets` に。ワーカ�
 キャラクターを描く出力の `presentation_by_output` のハッシュには、その出力が見せるすべての face の絵（合成が読むファイルの
 sha256）が入り、絵がない face があると `null` になります。1 枚絵（classic）のキャラクターは framing に
 関係なく同じ絵です。
+
+`inspect --json` の `clips` には、生成動画が `::video{gen=…}` ひとつごとに台本の順で入ります: `clip_id`、
+`scene`、`line`、`outputs`（その動画を見せる出力）、`key`（pick キー。`from=` のファイルがなければ `null`）、
+`prompt`（正規化したもの）と `prompt_sha256`、`from` と `from_sha256`、`fallback`（何も選んでいない間に
+表示される絵）、`seconds`、`aspect`、`seed`、`takes`、`state`（`picked`、`fallback`、`none`。`lint` の
+見方と同じ）、`clip_sha256`（選んだクリップ）、`round`、`pick`、`closed`（AI 動画クリップを参照）、
+`candidates`（現在のラウンドのクリップの `{name, sha256}`）、`failed`（現在のラウンドで失敗してクリップの
+ない候補の `{name, error, exit}`）、`file_missing`。閉じたラウンドでは `candidates` と `failed` は空で、
+そのクリップは参考として `closed_candidates` に入ります。これらの項目はどのハッシュも変えません
+（`presentation_by_output` は引き続き選んだクリップだけに従います）。候補のクリップは実行のたびに
+ハッシュします（クリップごとに多くても数個）。
 
 ## 台本の書き方
 
@@ -556,6 +567,7 @@ Apple Silicon の Mac、メモリ 32 GB 以上（48 GB 未満ならメモリ節�
 モデルは Hugging Face のゲート付きモデルなので、先にモデルページでライセンスに同意してログイン（`uvx --from huggingface_hub hf auth login`）してください。
 
 ```sh
+node packages/cli/dist/main.js clip status                           # このマシンで今クリップを作れるか（ツール向けは --json）
 node packages/cli/dist/main.js clip setup --accept-ltx-license       # 環境、ダウンロード、2 秒の試験生成（1 回だけ）
 
 node packages/cli/dist/main.js clip build videos/demo/script.ko.md --dry-run   # 何を作るか、どれくらいかかるか
@@ -564,6 +576,8 @@ node packages/cli/dist/main.js clip build videos/demo/script.ko.md             #
 node packages/cli/dist/main.js clip pick videos/demo/script.ko.md street.1 r0-2 --key 45355b5f
 node packages/cli/dist/main.js clip redo videos/demo/script.ko.md street.1 --key 45355b5f  # もう 1 ラウンド
 node packages/cli/dist/main.js clip review videos/demo/script.ko.md            # ページをもう一度
+node packages/cli/dist/main.js clip unpick videos/demo/script.ko.md street.1 --key 45355b5f          # 代わりの絵に戻す
+node packages/cli/dist/main.js clip redo videos/demo/script.ko.md street.1 --key 45355b5f --cancel   # 開いているラウンドを閉じる
 ```
 
 - クリップは台本の隣の `clips/` にあります。`clips/<key>.mp4` が選んだクリップ（台本と一緒にコミット）、`clips/clips.json` が選択の記録、
@@ -573,7 +587,32 @@ node packages/cli/dist/main.js clip review videos/demo/script.ko.md            #
   やり直し、入力が壊れた候補は飛ばし、ディスク不足（12 GB）・Ctrl-C・同じ失敗 3 回でその夜の作業を止めます。
   終わった候補は残るので、もう一度実行すれば残りを作ります。
 - キャラクター生成と同じくマシンのロック（`gen`）を取ります。その間、音声が必要なレンダーは exit 73 で止まり、`--frozen-audio` のレンダーは動きます。
-- `--dry-run --json` はツール向けの計画を出力します: 候補、選んだクリップ、クリップごとの静止の割合、分、フォルダーのどの台本も使わないクリップファイル。
+- `--dry-run --json` はツール向けの計画を出力します: 候補、選んだクリップ、ラウンドを閉じたキー（`closed`）、クリップごとの
+  静止の割合、分、フォルダーのどの台本も使わないクリップファイル。
+- `--only <key>,<key>` はそのクリップだけを作ります（`--dry-run` ならそれだけを計画）。フラグは 1 回だけ、値はひとつで、
+  キーをカンマで区切り、各キーは 16 桁の hex 全体か先頭 8 桁です（`--key` と同じ）。キーは `inspect --json` の `clips` にあり、
+  `outputs` が空でないキーだけを指定できます（どの出力も見せないシーンは作りません）。台本にないキーや編集でなくなったキーは
+  exit 2 です。`--only` を付けると `from=` のファイルがないブロックは無視し（`missingFrom` は空）、`frozen` も指定した
+  クリップだけになります。
+- build の実行中にクリップを選ぶ・取り消す・redo すると、build はそのクリップの前のラウンドをそれ以上作りません。
+- `--no-commands` を付けると、`clip review --no-commands` と同じく選択コマンドのないレビューページを書きます。
+- ラウンドは、その候補のひとつを選ぶか `clip redo --cancel` で終わります。`--cancel` は選ばずにラウンドを閉じます（前の
+  ラウンドで選んだクリップはそのまま、なければ代わりの絵。選んだものがなくても使えます）。ラウンド番号はそのままで、
+  `clips.json` に `closed` として記録されます。`build` はそのラウンドをこれ以上作らず、その候補は選ぶ対象から外れ、次の
+  `clip redo` は新しい seed で次のラウンドを始めます。すでに終わったラウンドには何も変えません（exit 0）。
+- `clip unpick` はクリップの選択をやめ、レンダーが再び代わりの絵を表示するようにします。クリップのファイルは
+  `clips/.work/replaced/` に移し、ラウンドはそのままです。現在のラウンドで選んだものを unpick するとそのラウンドが再び開きます
+  （その候補をまた選べます）。代わりの絵のままで終えるには、`unpick` のあとに `redo --cancel` を実行してください。
+- `clip review --no-commands` は候補だけのページを作ります（コピーする選択コマンドなし）。選択を自分で尋ねるツール向けです。
+- `clip status [--json]` はロックを取らず、モデルも読み込みません（`services status` と同じく、ローカルの TTS・aligner の
+  ポートにサーバーが応答するかを確かめ、持ち主が終了して 1 分を過ぎたロックの残骸を消すことがあります）: `ready`、`platform_ok`、`ram_gb`、
+  `ram_ok`、`lock`（`videogen.lock.json` から: `present`、`model`、`model_revision`、`license`、`license_url`、モデルの
+  LICENSE ファイルの `license_sha256`、`runner_revision`。ファイルがないか読めなければ `null`）、`model_set_up`
+  （`clip build` が始める前に行うのと同じ確認）、`busy`（`services status` と同じ）。準備ができているかにかかわらず 0 で
+  終わります。
+- `clips.json` を書き直すとき、この s2v が知らないキーは、最上位でも各項目の中でもそのまま残します。s2v 0.17
+  以前は残しません。0.17 の `clip pick` や `clip redo` は `closed` を含めてそうしたキーをすべて捨てるので、閉じたラウンドが再び開き（その候補がまた一覧に
+  出ます）、0.17 の `clip build` はそのラウンドの足りない候補を作ります。
 
 ## 再現可能なレンダリング（Docker）
 

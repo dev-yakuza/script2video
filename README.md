@@ -106,7 +106,7 @@ one, and run the command again.
 | `tts-server start`                                                                                                                                       | keep the TTS server running between commands                                                                                                                   |
 | `services status [--json]`                                                                                                                               | the machine lock, the resident TTS server, and servers no command owns (how to stop them)                                                                      |
 | `character import / setup / create / pick / build / review / approve / redo / missing`                                                                   | character art: YMM4 import and generation (see below); `--json` on `build --dry-run`, `review` and `missing` for tools                                         |
-| `clip setup / build / review / pick / redo`                                                                                                              | AI video clips: setup, overnight generation, review and picking (see below); `--json` on `build --dry-run`                                                     |
+| `clip setup / build / review / pick / unpick / redo / status`                                                                                            | AI video clips: setup, overnight generation, review and picking (see below); `--json` on `build --dry-run` and `status`                                        |
 
 Run them as `node packages/cli/dist/main.js <command> …`. `S2V_TTS=mock` runs everything with
 synthetic audio (no models), useful for layout work and CI. `S2V_NO_OPEN=1` opens no page (the
@@ -123,23 +123,24 @@ pin `id` and stop when it changes.
 
 **Exit codes.**
 
-| code  | meaning                                                                                                                                                                                                                                                                        |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0     | done                                                                                                                                                                                                                                                                           |
-| 1     | failed: lint errors, a failing check, `character missing` finding something missing, a script that does not parse (then `--json` prints nothing)                                                                                                                               |
-| 2     | usage or setup: an unknown flag or a bad value (`--fps abc`, `--lang fr`, a `--scenes` id the output lacks, a `capture` URL with an IP address), `character create` writing a `character.yaml` to fill in, a relative `S2V_STATE_DIR`, a lock token of the other kind; no JSON |
-| 73    | the machine is busy (below): the one stderr line starting with `busy (<reason>): ` says why                                                                                                                                                                                    |
-| 74    | another command works on this character: the one stderr line starting with `actor busy: `                                                                                                                                                                                      |
-| 75    | stopped at the memory limit (`--max-memory-gb`); run again to resume                                                                                                                                                                                                           |
-| 128+n | ended by a signal, with the first signal's code: 130 Ctrl-C (SIGINT), 143 SIGTERM, 129 SIGHUP — for commands holding a lock or running servers, and `capture`; other commands may end by the signal itself (or with 1 while rendering)                                         |
+| code  | meaning                                                                                                                                                                                                                                                                                                                                               |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | done; `clip status` ends 0 whatever it finds (read its `ready`)                                                                                                                                                                                                                                                                                       |
+| 1     | failed: lint errors, a failing check, `character missing` finding something missing, a script that does not parse (then `--json` prints nothing)                                                                                                                                                                                                      |
+| 2     | usage or setup: an unknown flag or a bad value (`--fps abc`, `--lang fr`, a `--scenes` id the output lacks, a `capture` URL with an IP address), `character create` writing a `character.yaml` to fill in, a relative `S2V_STATE_DIR`, a lock token of the other kind, a `clip build --only` key the script does not have (or no longer has); no JSON |
+| 73    | the machine is busy (below): the one stderr line starting with `busy (<reason>): ` says why                                                                                                                                                                                                                                                           |
+| 74    | another command works on this character: the one stderr line starting with `actor busy: `; or another s2v kept a script's `clips/clips.json` busy for 10 s (`clip pick`, `unpick`, `redo`)                                                                                                                                                            |
+| 75    | stopped at the memory limit (`--max-memory-gb`); run again to resume                                                                                                                                                                                                                                                                                  |
+| 128+n | ended by a signal, with the first signal's code: 130 Ctrl-C (SIGINT), 143 SIGTERM, 129 SIGHUP — for commands holding a lock or running servers, and `capture`; other commands may end by the signal itself (or with 1 while rendering)                                                                                                                |
 
 A second signal ends a command at once and kills the servers it started; the same signal again
 within 0.5 s counts once (a deliberate second Ctrl-C within 0.5 s needs one more press).
 
 **JSON output.** A command's `--json` keys are not renamed. Some commands write snake_case keys
-(`inspect`, `services status`, `--version`, the `index.json` of `snapshot --frames`) and others
-camelCase (`sentences`, the `character` commands, `capture --text`); a new field follows the
-command it is added to, and a new command uses snake_case. Fields may be added: ignore keys you do
+(`inspect`, `services status`, `clip status`, `--version`, the `index.json` of
+`snapshot --frames`) and others camelCase (`sentences`, the `character` commands,
+`clip build --dry-run`, `capture --text`); a new field follows the command it is added to, and a
+new command uses snake_case. Fields may be added: ignore keys you do
 not know. `sentences --json` is an array.
 
 Results go to `out/<script folder>/` (render, snapshot, the `direct` and `takes` pages).
@@ -258,6 +259,18 @@ where it would be shown as text). A hash it cannot compute is `null` with a reas
 script hash. When an output draws characters, its `presentation_by_output` hash includes the art of every face it
 shows (the files each composition reads, by sha256); a face without its pictures makes it `null`.
 Classic single-image characters look the same in every framing.
+
+`inspect --json` also lists the generated videos in `clips`, one entry per `::video{gen=…}` in
+script order: `clip_id`, `scene`, `line`, `outputs` (those showing it), `key` (the pick key, `null`
+when the `from=` file is missing), `prompt` (normalised) and `prompt_sha256`, `from` and
+`from_sha256`, `fallback` (the image shown while nothing is picked), `seconds`, `aspect`, `seed`,
+`takes`, `state` (`picked`, `fallback` or `none`, as `lint` sees it), `clip_sha256` (the picked
+clip), `round`, `pick`, `closed` (see AI video clips), `candidates` (`{name, sha256}` of the current round's
+clips), `failed` (`{name, error, exit}` of the current round's candidates that failed and have no
+clip) and `file_missing`. A closed round has empty `candidates` and `failed`; its clips are in
+`closed_candidates`, for information only. These fields change no hash: `presentation_by_output`
+still follows the picked clip only. Candidate clips are hashed on every run (a few at most per
+clip).
 
 ## Writing scripts
 
@@ -626,6 +639,7 @@ a little slower) and about 46 GB of disk (setup needs about 54 GB free). The mod
 on the model page and log in (`uvx --from huggingface_hub hf auth login`) first.
 
 ```sh
+node packages/cli/dist/main.js clip status                           # can this machine make clips now? (--json for tools)
 node packages/cli/dist/main.js clip setup --accept-ltx-license       # environment, download, a 2 s test (once)
 
 node packages/cli/dist/main.js clip build videos/demo/script.ko.md --dry-run   # what it would make, and how long
@@ -634,6 +648,8 @@ node packages/cli/dist/main.js clip build videos/demo/script.ko.md             #
 node packages/cli/dist/main.js clip pick videos/demo/script.ko.md street.1 r0-2 --key 45355b5f
 node packages/cli/dist/main.js clip redo videos/demo/script.ko.md street.1 --key 45355b5f  # another round
 node packages/cli/dist/main.js clip review videos/demo/script.ko.md            # the page again
+node packages/cli/dist/main.js clip unpick videos/demo/script.ko.md street.1 --key 45355b5f          # back to the fallback
+node packages/cli/dist/main.js clip redo videos/demo/script.ko.md street.1 --key 45355b5f --cancel   # close the open round
 ```
 
 - Clips live in `clips/` beside the script: `clips/<key>.mp4` are the picked ones (commit them
@@ -646,8 +662,41 @@ node packages/cli/dist/main.js clip review videos/demo/script.ko.md            #
   Finished candidates are kept: run it again to make the rest.
 - It takes the machine lock (`gen`) like character generation: renders that need speech stop with
   exit 73 meanwhile; `--frozen-audio` renders still work.
-- `--dry-run --json` prints the plan for tools: candidates, picked clips, what share of its time each
-  clip stands still, minutes, and clip files no script in the folder uses.
+- `--dry-run --json` prints the plan for tools: candidates, picked clips, keys whose round is
+  closed (`closed`), what share of its time each clip stands still, minutes, and clip files no
+  script in the folder uses.
+- `--only <key>,<key>` makes (or with `--dry-run` plans) only those clips: one value, given once,
+  keys separated by commas, each the full 16 hex characters or the first 8 (as `--key` takes them).
+  The keys are in `inspect --json` `clips`; only those whose `outputs` is not empty can be given (a
+  scene no output shows is never built). A key the script does not have, or no longer has after an
+  edit, is exit 2. With `--only`, blocks with a missing `from=` are ignored (`missingFrom` is
+  empty), and `frozen` covers the listed clips only.
+- If you pick, cancel or redo a clip while a build runs, the build makes nothing more for that
+  clip's old round.
+- `--no-commands` writes the review page without pick commands, as `clip review --no-commands`
+  does.
+- A round ends when you pick one of its candidates, or with `clip redo --cancel`, which closes it
+  without a pick (a pick from an earlier round stays, otherwise the fallback shows; it needs no
+  pick). Its number stays and it is recorded as `closed` in `clips.json`: `build` makes nothing
+  more for it, its candidates are no longer offered, and the next `clip redo` starts the round
+  after it with new seeds. On a round already over it changes nothing (exit 0).
+- `clip unpick` drops the pick of a clip, so renders show the fallback again; the clip file moves
+  to `clips/.work/replaced/` and the round stays. Unpicking a pick from the current round reopens
+  that round (its candidates are offered again): to keep the fallback and be done, run `unpick` and
+  then `redo --cancel`.
+- `clip review --no-commands` makes a page with the candidates only (no pick commands to copy),
+  for a tool that asks for the pick itself.
+- `clip status [--json]` takes no lock and loads no model (like `services status`, it asks the
+  local TTS and aligner ports whether a server answers, and may remove lock leftovers older than a
+  minute whose owner is dead): `ready`, `platform_ok`, `ram_gb`,
+  `ram_ok`, `lock` (from `videogen.lock.json`: `present`, `model`, `model_revision`, `license`,
+  `license_url`, `license_sha256` of the model's LICENSE file, `runner_revision`; `null` when the
+  file is missing or unreadable), `model_set_up` (the same check `clip build` makes before it
+  starts) and `busy` (as in `services status`). It ends 0 whether ready or not.
+- `clips.json` keeps the keys this s2v does not know, at the top level and in each entry, when it
+  rewrites the file. s2v 0.17 and older do not: a `clip pick` or `clip redo` by 0.17 drops them
+  all, `closed` included, which reopens a closed round (its candidates are listed again), and a
+  0.17 `clip build` makes its missing candidates.
 
 ## Reproducible renders (Docker)
 

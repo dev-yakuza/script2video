@@ -43,6 +43,10 @@ export const OPTIONS = {
   'accept-ltx-license': { type: 'boolean', default: false },
   takes: { type: 'string' },
   key: { type: 'string' },
+  // multiple only to refuse a repeat (the last one would win silently)
+  only: { type: 'string', multiple: true },
+  cancel: { type: 'boolean', default: false },
+  'no-commands': { type: 'boolean', default: false },
   'layers-only': { type: 'boolean', default: false },
   'min-emotion': { type: 'string' },
   id: { type: 'string', multiple: true },
@@ -103,10 +107,12 @@ export const FLAGS = {
   'character missing': ['apply', 'json'],
   'character import': ['out', 'name'],
   'clip setup': ['accept-ltx-license', 'max-memory-gb'],
-  'clip build': ['dry-run', 'json', 'takes', 'max-memory-gb', 'no-open'],
-  'clip review': ['no-open'],
+  'clip build': ['dry-run', 'json', 'takes', 'only', 'max-memory-gb', 'no-open', 'no-commands'],
+  'clip review': ['no-open', 'no-commands'],
   'clip pick': ['key'],
-  'clip redo': ['key'],
+  'clip unpick': ['key'],
+  'clip redo': ['key', 'cancel'],
+  'clip status': ['json'],
   snapshot: ['output', 'draft', 'fps', 'rhythm', 'out-dir', 'frozen-audio', 'frames'],
   say: ['voice', 'lang', 'style', 'script', 'no-play'],
   tts: ['no-asr', 'recheck', 'retry'],
@@ -136,7 +142,7 @@ export type CommandKey = keyof typeof FLAGS;
 const WITH_SUB: Record<string, readonly string[]> = {
   voice: ['create', 'pick', 'check', 'train', 'refs'],
   character: ['setup', 'create', 'pick', 'build', 'review', 'approve', 'redo', 'missing', 'import'],
-  clip: ['setup', 'build', 'review', 'pick', 'redo'],
+  clip: ['setup', 'build', 'review', 'pick', 'unpick', 'redo', 'status'],
   audio: ['prune'],
   'tts-server': ['start'],
   services: ['status'],
@@ -278,6 +284,28 @@ export function parseScenesFlag(values: readonly string[] | undefined): string[]
   return ids;
 }
 
+/**
+ * `clip build --only k1,k2` (s2v 0.18): one value, keys separated by commas, each 16 hex characters
+ * or the first 8 (as `--key` and the review page show). A key given twice counts once; the flag
+ * given twice is a usage error (write k1,k2).
+ */
+export function parseOnlyFlag(values: readonly string[] | undefined): string[] | undefined {
+  if (values === undefined) return undefined;
+  if (values.length > 1) throw new UsageError('--only is given once, with keys as k1,k2');
+  const value = values[0]!;
+  const keys: string[] = [];
+  for (const raw of value.split(',')) {
+    const key = raw.trim().toLowerCase();
+    if (key === '') throw new UsageError('--only: an empty key (give keys as k1,k2)');
+    if (!/^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(key))
+      throw new UsageError(
+        `--only: "${raw.trim()}" is not a clip key (16 hex characters, or the first 8)`,
+      );
+    if (!keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
 /** One line per command with every flag it takes (S3 plan 4.3; a test holds it to FLAGS). */
 export const USAGE = [
   's2v --version [--json]   (the version a tool pins)',
@@ -314,10 +342,12 @@ export const USAGE = [
   's2v character missing <script.md> [--apply] [--json]',
   's2v character import <ymm4 folder|zip> --out <characters/id> [--name <character>]',
   's2v clip setup --accept-ltx-license [--max-memory-gb N]   (optional AI video clips; Apple silicon)',
-  's2v clip build <script.md> [--dry-run [--json]] [--takes N] [--max-memory-gb N] [--no-open]   (overnight)',
-  's2v clip review <script.md> [--no-open]',
+  's2v clip build <script.md> [--dry-run [--json]] [--takes N] [--only <key,…>] [--max-memory-gb N] [--no-open] [--no-commands]   (overnight)',
+  's2v clip review <script.md> [--no-open] [--no-commands]',
   's2v clip pick <script.md> <clip> <rN-n> --key <8 hex>',
-  's2v clip redo <script.md> <clip> --key <8 hex>',
+  's2v clip unpick <script.md> <clip> --key <8 hex>   (back to the fallback)',
+  's2v clip redo <script.md> <clip> --key <8 hex> [--cancel]   (a new round | close the open one)',
+  's2v clip status [--json]   (can this machine make clips now?)',
   's2v new <dir> [--lang ko|ja|en]   (a new video folder with a starter script)',
   's2v pick <image>   (mark a spot on an image)',
   's2v doctor   (is this machine ready?)',

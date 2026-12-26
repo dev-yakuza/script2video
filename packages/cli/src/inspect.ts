@@ -13,6 +13,7 @@ import {
   actingTable,
   bgmOf,
   canonical,
+  genVideos,
   castsIn,
   characterModeFor,
   closedWorldErrors,
@@ -66,7 +67,19 @@ import {
 import { readPicks } from './picks.js';
 import { versionInfo } from './version.js';
 
-import { fileSha, resolveAll } from './clips.js';
+import { shownScenes } from './clip-commands.js';
+import {
+  candidatePath,
+  candidatesOf,
+  fileSha,
+  pickedPath,
+  promptSha,
+  readCandidate,
+  readClips,
+  resolveAll,
+  roundClosed,
+  type ClipsFile,
+} from './clips.js';
 
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 const hashOf = (value: unknown) => sha256(canonical(value));
@@ -107,7 +120,55 @@ export interface InspectResult {
   voices: { cast: string; voice: string; engine: string; lang: string }[];
   characters: { cast: string; dir: string; source: string }[];
   faces: { output: string; cast: string; framing: string; face: string; side?: string }[];
+  clips: InspectClip[];
   files: InspectFile[];
+}
+
+/** A candidate clip of the current round: `rN-n` and the sha256 of its mp4. */
+export interface InspectCandidate {
+  name: string;
+  sha256: string;
+}
+
+/**
+ * A generated video (`::video{gen=…}`, s2v 0.18): what it is made from, its pick key and where its
+ * clip stands — the same key `clip pick` and `clip build --only` take, the same state lint sees.
+ */
+export interface InspectClip {
+  clip_id: string;
+  scene: string;
+  line: number;
+  /** Outputs that show its scene. */
+  outputs: string[];
+  /** The pick key (16 hex); null when the from= file is not there. */
+  key: string | null;
+  /** The prompt as the key sees it (normalised). */
+  prompt: string;
+  prompt_sha256: string;
+  from: string | null;
+  from_sha256: string | null;
+  /** The image shown while no clip is picked: fallback=, else from= (null: the background). */
+  fallback: string | null;
+  seconds: number;
+  aspect: string;
+  seed: number;
+  takes: number;
+  state: 'picked' | 'fallback' | 'none';
+  /** sha256 of clips/<key>.mp4 when picked. */
+  clip_sha256: string | null;
+  /** null with no key. */
+  round: number | null;
+  pick: string | null;
+  /** The round closed without a pick (`clip redo --cancel`), or null. */
+  closed: number | null;
+  /** mp4 candidates of the current round; empty when the round is closed. */
+  candidates: InspectCandidate[];
+  /** Failed candidates of the current round with no mp4; empty when the round is closed. */
+  failed: { name: string; error: string | null; exit: number | null }[];
+  /** For information: the candidates of a closed current round. */
+  closed_candidates: InspectCandidate[];
+  /** A pick is recorded but clips/<key>.mp4 is gone. */
+  file_missing: boolean;
 }
 
 /** Files a script refers to, hashed once; missing ones are remembered for the null reasons. */
@@ -224,7 +285,14 @@ export function inspectScript(
   enrichCast(script, scriptDir);
   const files = new Files(scriptDir);
   let resolvedClips: ReturnType<typeof resolveAll> | undefined;
-  const clipsOf = () => (resolvedClips ??= resolveAll(script, scriptDir));
+  let clipsFile: ClipsFile | undefined;
+  // clips.json read once, for the presentation hashes and `clips` alike
+  const clipsOf = () =>
+    (resolvedClips ??= resolveAll(
+      script,
+      scriptDir,
+      (clipsFile = readClipsIfAny(script, scriptDir)),
+    ));
   const reasons: Record<string, string[]> = {};
 
   // ---------- content ----------
@@ -603,10 +671,95 @@ export function inspectScript(
       voices,
       characters,
       faces,
+      clips: inspectClips(script, scriptDir, clipsOf(), clipsFile),
       files: files.list(),
     },
   };
 }
+
+/**
+ * The `clips` of inspect: one entry per generated video, in script order. Candidate mp4s are
+ * hashed on every call (at most four a key, only in scripts with generated videos).
+ */
+export function inspectClips(
+  script: Script,
+  scriptDir: string,
+  resolved?: ReturnType<typeof resolveAll>,
+  clipsFile?: ClipsFile,
+): InspectClip[] {
+  const clips = clipsFile ?? readClipsIfAny(script, scriptDir);
+  const all = resolved ?? resolveAll(script, scriptDir, clips);
+  if (all.size === 0) return [];
+  const shown = shownScenes(script);
+  const outputs = Object.keys(script.meta.outputs);
+  const outputsOf = (sceneId: string) =>
+    shown.has(sceneId)
+      ? outputs.filter((o) => outputScenes(script, o).some((s) => s.id === sceneId))
+      : [];
+  const listed = (key: string, round: number) =>
+    candidatesOf(scriptDir, key, round).map((n) => ({
+      name: `r${round}-${n}`,
+      sha256: fileSha(candidatePath(scriptDir, key, round, n)),
+    }));
+  /** sha256 of the picked clip; null when it went away since it was resolved. */
+  const pickedSha = (key: string) => {
+    try {
+      return fileSha(pickedPath(scriptDir, key));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw e;
+    }
+  };
+  return [...all.values()].map((r): InspectClip => {
+    const e = r.key ? clips.clips[r.key] : undefined;
+    const round = r.key ? (e?.round ?? 0) : null;
+    const closed = roundClosed(e);
+    const candidates = r.key && !closed ? listed(r.key, round!) : [];
+    const failed: InspectClip['failed'] = [];
+    if (r.key && !closed)
+      for (let n = 1; n <= 4; n++) {
+        if (candidates.some((c) => c.name === `r${round}-${n}`)) continue;
+        const rec = readCandidate(scriptDir, r.key, round!, n);
+        if (rec && !rec.ok)
+          failed.push({
+            name: `r${round}-${n}`,
+            error: typeof rec.error === 'string' ? rec.error : null,
+            exit: Number.isInteger(rec.exit) ? rec.exit! : null,
+          });
+      }
+    const sha = r.state === 'picked' ? pickedSha(r.key!) : null;
+    const gone = r.state === 'picked' && sha === null;
+    return {
+      clip_id: r.clipId,
+      scene: r.sceneId,
+      line: r.visual.line,
+      outputs: outputsOf(r.sceneId),
+      key: r.key,
+      prompt: r.spec.prompt,
+      prompt_sha256: promptSha(r.spec.prompt),
+      from: r.spec.from ?? null,
+      from_sha256: r.fromSha ?? null,
+      fallback: r.fallback ?? null,
+      seconds: r.spec.seconds,
+      aspect: r.spec.aspect,
+      seed: r.spec.seed,
+      takes: r.spec.takes,
+      state: gone ? (r.fallback ? 'fallback' : 'none') : r.state,
+      clip_sha256: sha,
+      round,
+      pick: e?.pick ?? null,
+      closed: closed ? e!.round : null,
+      candidates,
+      failed,
+      closed_candidates: r.key && closed ? listed(r.key, round!) : [],
+      file_missing: r.fileMissing === true || gone,
+    };
+  });
+}
+
+/** clips.json only for a script with generated videos (another script's broken file is not ours). */
+const readClipsIfAny = (script: Script, scriptDir: string): ClipsFile =>
+  genVideos(script).length ? readClips(scriptDir) : { version: 1, clips: {} };
 
 const ART_ERRORS = [ArtMissing, FaceError, CharacterSpecError];
 
