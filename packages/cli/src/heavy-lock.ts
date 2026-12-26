@@ -52,6 +52,12 @@ export function stateDir(): string {
     if (!isAbsolute(v)) throw new ExitError(`S2V_STATE_DIR must be an absolute path: ${v}`, 2);
     return v;
   }
+  // A test run without the setup file (vitest started inside a package, skipping the root
+  // config's setupFiles) would write test locks and resident.json into the real ~/.s2v.
+  if (process.env.VITEST)
+    throw new Error(
+      'tests must run with their own S2V_STATE_DIR (run vitest from the repository root)',
+    );
   return join(homedir(), '.s2v');
 }
 
